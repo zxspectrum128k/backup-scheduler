@@ -56,6 +56,9 @@ Name: "autostart"; Description: "Запускать при входе в Windows
 
 [Files]
 Source: "..\target\release\backup_scheduler.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Консольная утилита для скриптов и AI-агентов (Planned.md: «Интерфейс для AI»):
+; тот же tasks.json, те же блокировки, окон не создаёт.
+Source: "..\target\release\bsctl.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Текст соглашения остаётся в папке программы: окно «О программе» показывает
 ; путь к нему, чтобы пользователь мог перечитать условия после установки.
 Source: "..\EULA.txt"; DestDir: "{app}"; Flags: ignoreversion

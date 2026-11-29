@@ -21,10 +21,22 @@ tray-icon = "0.27"
 # Win32_Foundation + Win32_System_Threading (+ Win32_Security — из-за
 # SECURITY_ATTRIBUTES у CreateMutexW) — именованный мьютекс единственного
 # экземпляра (single_instance.rs).
+# Только для показа окна из трея (ShowWindow/SetForegroundWindow):
+# при скрытом окне eframe не генерирует кадров, поэтому
+# ViewportCommand::Visible не обработается.
+# Win32_Foundation + Win32_System_Threading (+ Win32_Security — из-за
+# SECURITY_ATTRIBUTES у CreateMutexW) — именованный мьютекс единственного
+# экземпляра (single_instance.rs) и замки файлов данных (ipc.rs).
+# Win32_System_Console — UTF-8 в консоли `bsctl.exe`, иначе кириллица в
+# выводе ломается на кодовой странице OEM.
+# Win32_Globalization — язык интерфейса Windows для выбора языка по умолчанию
+# (lang::system_lang).
 windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Security",
+    "Win32_System_Console",
     "Win32_System_Threading",
 ] }
 

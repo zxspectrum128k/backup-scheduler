@@ -50,6 +50,12 @@ if (-not $SkipBuild) {
 $Exe = Join-Path $Root 'target\release\backup_scheduler.exe'
 if (-not (Test-Path -LiteralPath $Exe)) { throw "Собранный exe не найден: $Exe" }
 
+# Консольная утилита для скриптов и AI-агентов ставится вместе с программой.
+$Bsctl = Join-Path $Root 'target\release\bsctl.exe'
+if (-not (Test-Path -LiteralPath $Bsctl)) {
+    throw "Собранный bsctl.exe не найден: $Bsctl (нужен cargo build --release без -SkipBuild)"
+}
+
 # Ищем компилятор Inno Setup 6
 $Candidates = @(
     "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
@@ -76,6 +82,7 @@ Write-Host "Инсталлятор: $Setup ($Mb МБ)" -ForegroundColor Green
 if ($Zip) {
     $ZipPath = Join-Path $DistDir "BackupScheduler-$Version-portable-x64.zip"
     if (Test-Path -LiteralPath $ZipPath) { Remove-Item -LiteralPath $ZipPath -Force }
-    Compress-Archive -LiteralPath $Exe -DestinationPath $ZipPath
+    Compress-Archive -LiteralPath @($Exe, $Bsctl) -DestinationPath $ZipPath
+
     Write-Host "Portable-архив: $ZipPath" -ForegroundColor Green
 }

@@ -1,16 +1,17 @@
-//! Модели данных: точки (источник/назначение), алгоритмы, расписания и задания.
+//! Data models: end-points (source/destination), algorithms, schedules and tasks.
 
+use crate::lang::{self, t, tf};
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-/// Точка данных — источник или назначение задания.
+/// A data end-point — the source or the destination of a task.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(tag = "type", rename_all = "lowercase")]
 pub enum Endpoint {
-    /// Локальная директория (например `C:\Users\me\Documents`).
+    /// A local directory (for example `C:\Users\me\Documents`).
     Local { path: String },
-    /// FTP-сервер и путь на нём (относительно корня пользователя).
+    /// An FTP server and a path on it (relative to the user's root).
     Ftp {
         host: String,
         port: u16,
@@ -18,7 +19,7 @@ pub enum Endpoint {
         password: String,
         path: String,
     },
-    /// Samba/SMB-сервер: `\\host\share` + путь внутри шары.
+    /// A Samba/SMB server: `\\host\share` plus a path inside the share.
     Smb {
         host: String,
         share: String,
@@ -29,40 +30,71 @@ pub enum Endpoint {
 }
 
 impl Endpoint {
-    /// Человекочитаемое описание точки.
+    /// A human-readable description of the end-point.
     pub fn display(&self) -> String {
         match self {
-            Endpoint::Local { path } => format!("Локально: {path}"),
+            Endpoint::Local { path } => tf("endpoint.local", &[("path", path)]),
             Endpoint::Ftp { host, port, path, .. } => {
                 let p = path.trim_matches('/');
-                if p.is_empty() {
-                    format!("FTP: ftp://{host}:{port}/")
-                } else {
-                    format!("FTP: ftp://{host}:{port}/{p}")
-                }
+                tf(
+                    "endpoint.ftp",
+                    &[("host", host), ("port", &port.to_string()), ("path", p)],
+                )
             }
             Endpoint::Smb { host, share, path, .. } => {
                 let p = path.trim_matches('/').replace('/', "\\");
                 if p.is_empty() {
-                    format!("SMB: \\\\{host}\\{share}")
+                    tf("endpoint.smb_root", &[("host", host), ("share", share)])
                 } else {
-                    format!("SMB: \\\\{host}\\{share}\\{p}")
+                    tf("endpoint.smb", &[("host", host), ("share", share), ("path", &p)])
                 }
+            }
+        }
+    }
+
+    /// Check that the end-point is usable. The very requirements the task form
+    /// (`draft.rs`) has: console input has to satisfy them as well.
+    pub fn validate(&self) -> Result<(), String> {
+        match self {
+            Endpoint::Local { path } => {
+                if path.trim().is_empty() {
+                    return Err(t("err.local_path"));
+                }
+                Ok(())
+            }
+            Endpoint::Ftp { host, port, .. } => {
+                if host.trim().is_empty() {
+                    return Err(t("err.ftp_host"));
+                }
+                if *port == 0 {
+                    return Err(t("err.ftp_port"));
+                }
+                Ok(())
+            }
+            Endpoint::Smb { host, share, .. } => {
+                if host.trim().is_empty() {
+                    return Err(t("err.smb_host"));
+                }
+                if share.trim().is_empty() {
+                    return Err(t("err.smb_share"));
+                }
+                Ok(())
             }
         }
     }
 }
 
-/// Алгоритм синхронизации источника и назначения.
+
+/// The synchronization algorithm between the source and the destination.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum SyncAlgorithm {
-    /// 1. Удалить все файлы в назначении, затем скопировать всё из источника.
+    /// 1. Delete every file in the destination, then copy everything from the source.
     CleanThenCopy,
-    /// 2. Заменить существующие файлы в назначении (перезапись), лишние не удалять.
+    /// 2. Replace the existing files in the destination (overwrite), keep the extras.
     ReplaceAll,
-    /// 3. Добавить новые файлы, старые версии сохранить (переименованием с меткой
-    ///    времени), если размер файла в источнике отличается от размера в назначении;
-    ///    файлы с одинаковым размером пропускаются.
+    /// 3. Add new files and keep the old versions (renaming them with a time stamp)
+    ///    whenever the source file size differs from the destination one;
+    ///    files of equal size are skipped.
     KeepVersions,
 }
 
@@ -73,41 +105,45 @@ impl SyncAlgorithm {
         SyncAlgorithm::KeepVersions,
     ];
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            SyncAlgorithm::CleanThenCopy => {
-                "1. Удалить все старые файлы в назначении и скопировать источник"
-            }
-            SyncAlgorithm::ReplaceAll => {
-                "2. Заменить все старые файлы в назначении (перезапись)"
-            }
-            SyncAlgorithm::KeepVersions => {
-                "3. Добавить новые, сохранив старые версии (при различии размеров)"
-            }
+            SyncAlgorithm::CleanThenCopy => t("algo.clean_then_copy"),
+            SyncAlgorithm::ReplaceAll => t("algo.replace_all"),
+            SyncAlgorithm::KeepVersions => t("algo.keep_versions"),
+        }
+    }
+
+    /// Short caption: the status column of the task table and `bsctl task list` output.
+    pub fn short_label(&self) -> String {
+        match self {
+            SyncAlgorithm::CleanThenCopy => t("algo.short.clean_then_copy"),
+            SyncAlgorithm::ReplaceAll => t("algo.short.replace_all"),
+            SyncAlgorithm::KeepVersions => t("algo.short.keep_versions"),
         }
     }
 }
 
-/// Что делать, если момент запуска прошёл, пока приложение было закрыто
-/// (например ноутбук спал). По умолчанию запуск просто пропускается — это
-/// сохраняет поведение версий до 0.3.
+/// What to do when the scheduled moment passed while the application was closed
+/// (for example the laptop was asleep). By default the run is simply skipped —
+/// that keeps the pre-0.3 behaviour.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum MissedRunPolicy {
-    /// Пропустить: следующий запуск — по расписанию.
+    /// Skip: the next run happens on schedule.
     #[default]
     Skip,
-    /// Догнать: один прогон при старте приложения (не по одному за каждый
-    /// пропущенный момент).
+    /// Catch up: a single run when the application starts (not one per every
+    /// missed moment).
     RunOnceOnStart,
 }
 
-/// Что делать, когда момент запуска наступил, а прошлый прогон ещё выполняется.
+/// What to do when the scheduled moment arrives while the previous run is still
+/// going.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum BusyPolicy {
-    /// Перенести запуск на минуту и пробовать снова (поведение до 0.3).
+    /// Move the run a minute later and try again (the pre-0.3 behaviour).
     #[default]
     Postpone,
-    /// Пропустить этот запуск: следующий — по расписанию.
+    /// Skip this run: the next one happens on schedule.
     Skip,
 }
 
@@ -115,10 +151,10 @@ impl MissedRunPolicy {
     pub const ALL: &'static [MissedRunPolicy] =
         &[MissedRunPolicy::Skip, MissedRunPolicy::RunOnceOnStart];
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            MissedRunPolicy::Skip => "Пропустить",
-            MissedRunPolicy::RunOnceOnStart => "Догнать один раз при запуске приложения",
+            MissedRunPolicy::Skip => t("policy.missed.skip"),
+            MissedRunPolicy::RunOnceOnStart => t("policy.missed.run_once"),
         }
     }
 }
@@ -126,23 +162,23 @@ impl MissedRunPolicy {
 impl BusyPolicy {
     pub const ALL: &'static [BusyPolicy] = &[BusyPolicy::Postpone, BusyPolicy::Skip];
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            BusyPolicy::Postpone => "Подождать и перенести на минуту",
-            BusyPolicy::Skip => "Пропустить этот запуск",
+            BusyPolicy::Postpone => t("policy.busy.postpone"),
+            BusyPolicy::Skip => t("policy.busy.skip"),
         }
     }
 }
 
-/// Тип расписания автоматического запуска задания.
+/// The kind of the automatic-run schedule of a task.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum ScheduleKind {
-    /// Каждый день в указанное время.
+    /// Every day at the given time.
     #[default]
     Daily,
-    /// Каждые N минут.
+    /// Every N minutes.
     Interval,
-    /// По выбранным дням недели в указанное время.
+    /// On the chosen weekdays at the given time.
     Weekly,
 }
 
@@ -150,17 +186,18 @@ impl ScheduleKind {
     pub const ALL: &'static [ScheduleKind] =
         &[ScheduleKind::Daily, ScheduleKind::Interval, ScheduleKind::Weekly];
 
-    pub fn label(&self) -> &'static str {
+    pub fn label(&self) -> String {
         match self {
-            ScheduleKind::Daily => "Ежедневно в",
-            ScheduleKind::Interval => "Каждые N минут",
-            ScheduleKind::Weekly => "По дням недели в",
+            ScheduleKind::Daily => t("sched.kind.daily"),
+            ScheduleKind::Interval => t("sched.kind.interval"),
+            ScheduleKind::Weekly => t("sched.kind.weekly"),
         }
     }
 }
 
-/// Подписи дней недели: индекс 0 — понедельник ... 6 — воскресенье.
-pub const WEEKDAYS: [&str; 7] = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+// Weekday captions live in `lang::weekdays()` (index 0 — Monday ... 6 — Sunday):
+// they show up both in the task form and in the schedule column, so they belong
+// to the translation catalog rather than here.
 
 fn default_time() -> String {
     "03:00".to_string()
@@ -170,42 +207,42 @@ fn default_interval() -> u32 {
     60
 }
 
-/// Расписание автоматического запуска задания.
+/// The schedule of automatic runs of a task.
 ///
-/// По умолчанию выключено: в старых `tasks.json` этого поля нет, и
-/// `#[serde(default)]` сохраняет прежнее (ручное) поведение.
+/// Off by default: old `tasks.json` files do not have this field, and
+/// `#[serde(default)]` keeps the previous (manual-only) behaviour.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
 pub struct Schedule {
-    /// Включён ли автозапуск.
+    /// Whether the automatic runs are enabled.
     #[serde(default)]
     pub enabled: bool,
-    /// Тип расписания.
+    /// The kind of the schedule.
     #[serde(default)]
     pub kind: ScheduleKind,
-    /// Время в формате `ЧЧ:ММ` (для `Daily` и `Weekly`).
+    /// Time as `HH:MM` (used by `Daily` and `Weekly`).
     #[serde(default = "default_time")]
     pub time: String,
-    /// Интервал в минутах (для `Interval`).
+    /// Interval in minutes (used by `Interval`).
     #[serde(default = "default_interval")]
     pub interval_minutes: u32,
-    /// Дни недели: 0 — понедельник ... 6 — воскресенье (для `Weekly`).
+    /// Weekdays: 0 — Monday ... 6 — Sunday (used by `Weekly`).
     #[serde(default)]
     pub weekdays: Vec<u8>,
-    /// Пропущенный запуск: догонять или пропускать. См. `MissedRunPolicy`.
+    /// A missed run: catch it up or skip it. See `MissedRunPolicy`.
     #[serde(default)]
     pub on_missed: MissedRunPolicy,
-    /// Задание ещё выполняется: переносить или пропускать. См. `BusyPolicy`.
+    /// The task is still running: postpone or skip. See `BusyPolicy`.
     #[serde(default)]
     pub on_busy: BusyPolicy,
-    /// Сколько раз повторить прогон после ошибки (0 — не повторять).
+    /// How many times to repeat a run after an error (0 — never retry).
     #[serde(default)]
     pub retries: u8,
-    /// Пауза перед повтором, минут (значимо при `retries > 0`).
+    /// Pause before a retry, in minutes (only matters when `retries > 0`).
     #[serde(default)]
     pub retry_after_minutes: u32,
 }
 
-/// Максимум повторов, который имеет смысл хранить в задании.
+/// The largest number of retries it makes sense to store in a task.
 pub const MAX_RETRIES: u8 = 10;
 
 impl Default for Schedule {
@@ -225,7 +262,7 @@ impl Default for Schedule {
 }
 
 impl Schedule {
-    /// Разобрать строку вида `ЧЧ:ММ` (пробелы допустимы).
+    /// Parse a `HH:MM` string (surrounding spaces allowed).
     fn parse_time(text: &str) -> Option<(u32, u32)> {
         let (h, m) = text.trim().split_once(':')?;
         let hours: u32 = h.trim().parse().ok()?;
@@ -237,55 +274,48 @@ impl Schedule {
         }
     }
 
-    /// Момент `ЧЧ:ММ` в указанную дату в локальном часовом поясе.
+    /// The `HH:MM` moment on the given day in the local time zone.
     fn at_time(day: NaiveDate, hours: u32, minutes: u32) -> Option<chrono::DateTime<Local>> {
         let naive = day.and_hms_opt(hours, minutes, 0)?;
         Local.from_local_datetime(&naive).earliest()
     }
 
-    /// Проверить настройки расписания. Для выключенного всегда `Ok`.
+    /// Check the schedule settings. Always `Ok` for a disabled schedule.
     pub fn validate(&self) -> Result<(), String> {
         if !self.enabled {
             return Ok(());
         }
         if self.kind != ScheduleKind::Interval && Self::parse_time(&self.time).is_none() {
-            return Err(format!(
-                "Расписание: время «{}» должно быть в формате ЧЧ:ММ (например 03:30)",
-                self.time.trim()
-            ));
+            return Err(tf("sched.err.time", &[("time", self.time.trim())]));
         }
         match self.kind {
             ScheduleKind::Interval => {
                 if self.interval_minutes == 0 {
-                    return Err("Расписание: интервал должен быть не меньше 1 минуты".to_string());
+                    return Err(t("sched.err.interval_zero"));
                 }
                 if self.interval_minutes > 60 * 24 * 366 {
-                    return Err("Расписание: интервал не должен превышать год".to_string());
+                    return Err(t("sched.err.interval_year"));
                 }
             }
             ScheduleKind::Weekly => {
                 if self.weekdays.is_empty() {
-                    return Err("Расписание: выберите хотя бы один день недели".to_string());
+                    return Err(t("sched.err.weekdays"));
                 }
             }
             ScheduleKind::Daily => {}
         }
         if self.retries > MAX_RETRIES {
-            return Err(format!(
-                "Расписание: число повторов не должно превышать {MAX_RETRIES}"
-            ));
+            return Err(tf("sched.err.retries", &[("max", &MAX_RETRIES.to_string())]));
         }
         if self.retries > 0 && (self.retry_after_minutes == 0 || self.retry_after_minutes > 60 * 24)
         {
-            return Err(
-                "Расписание: пауза перед повтором должна быть от 1 минуты до суток".to_string(),
-            );
+            return Err(t("sched.err.retry_pause"));
         }
         Ok(())
     }
 
-    /// Ближайший запуск строго позже момента `after`. `None` — если
-    /// расписание выключено или время не разобрано.
+    /// The nearest run strictly later than `after`. `None` if the schedule is
+    /// disabled or the time cannot be parsed.
     pub fn next_run(&self, after: chrono::DateTime<Local>) -> Option<chrono::DateTime<Local>> {
         if !self.enabled {
             return None;
@@ -326,13 +356,12 @@ impl Schedule {
         }
     }
 
-    /// Момент планового запуска, который уже наступил к моменту `now`
-    /// (для догона по `MissedRunPolicy::RunOnceOnStart`).
+    /// The scheduled moment that has already arrived by `now`
+    /// (for catching up according to `MissedRunPolicy::RunOnceOnStart`).
     ///
-    /// `last_run` — момент последнего выполнения задания (`None` — задание
-    /// ещё ни разу не выполнялось). Возвращает `None`, если догонять нечего:
-    /// расписание выключено, момент запуска ещё не наступал или его уже
-    /// отработали.
+    /// `last_run` is the moment the task last ran (`None` — the task has never
+    /// run). Returns `None` when there is nothing to catch up: the schedule is
+    /// disabled, the moment has not arrived yet, or it has already been handled.
     pub fn missed_slot(
         &self,
         now: chrono::DateTime<Local>,
@@ -343,8 +372,8 @@ impl Schedule {
         }
         let slot = match self.kind {
             ScheduleKind::Interval => {
-                // Догоняем, только если задание уже выполнялось и интервал
-                // с тех пор истёк: иначе первый запуск придёт из `next_run`.
+                // We only catch up if the task already ran and the interval has
+                // passed since then: otherwise the first run comes from `next_run`.
                 let last = last_run?;
                 let due = last + chrono::Duration::minutes(self.interval_minutes.max(1) as i64);
                 if due > now {
@@ -363,7 +392,7 @@ impl Schedule {
             ScheduleKind::Weekly => {
                 let (h, m) = Self::parse_time(&self.time)?;
                 let today = now.date_naive();
-                // Ищем ближайший прошлый выбранный день недели (до недели назад).
+                // Look for the nearest past weekday that is selected (up to a week back).
                 let mut found = None;
                 for offset in 0..7i64 {
                     let Some(day) = today.checked_sub_signed(chrono::Duration::days(offset)) else {
@@ -382,15 +411,15 @@ impl Schedule {
                 found?
             }
         };
-        // Если задание уже выполнялось позже этого момента — догонять не нужно.
+        // If the task already ran after that moment, there is nothing to catch up.
         if last_run.is_some_and(|last| last >= slot) {
             return None;
         }
         Some(slot)
     }
 
-    /// Когда выполнить повтор номер `attempt` (нумерация с 1). `None` — если
-    /// повторы выключены или попытки исчерпаны.
+    /// When to perform retry number `attempt` (numbering starts at 1). `None` if
+    /// retries are disabled or the attempts are used up.
     pub fn retry_plan(
         &self,
         attempt: u8,
@@ -403,28 +432,32 @@ impl Schedule {
         Some(now + chrono::Duration::minutes(minutes as i64))
     }
 
-    /// Короткая подпись для таблицы заданий, например `ежедневно в 03:30`.
+    /// Short caption for the task table, for example `daily at 03:30`.
     pub fn short_label(&self) -> Option<String> {
         if !self.enabled {
             return None;
         }
         Some(match self.kind {
-            ScheduleKind::Interval => format!("каждые {} мин", self.interval_minutes.max(1)),
-            ScheduleKind::Daily => format!("ежедневно в {}", self.time.trim()),
+            ScheduleKind::Interval => {
+                let minutes = self.interval_minutes.max(1).to_string();
+                tf("sched.short.interval", &[("n", &minutes)])
+            }
+            ScheduleKind::Daily => tf("sched.short.daily", &[("time", self.time.trim())]),
             ScheduleKind::Weekly => {
-                let days: Vec<&str> = WEEKDAYS
-                    .iter()
+                let days: Vec<String> = lang::weekdays()
+                    .into_iter()
                     .enumerate()
                     .filter(|(i, _)| self.weekdays.contains(&(*i as u8)))
-                    .map(|(_, label)| *label)
+                    .map(|(_, label)| label)
                     .collect();
-                format!("{} в {}", days.join(", "), self.time.trim())
+                let joined = days.join(", ");
+                tf("sched.short.weekly", &[("days", &joined), ("time", self.time.trim())])
             }
         })
     }
 }
 
-/// Задание на резервное копирование.
+/// A backup task.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Task {
     pub id: Uuid,
@@ -432,48 +465,93 @@ pub struct Task {
     pub source: Endpoint,
     pub destination: Endpoint,
     pub algorithm: SyncAlgorithm,
-    /// Показывать прогресс-бар выполнения задания.
+    /// Show a progress bar while the task runs.
     ///
-    /// При включении движок отправляет в UI отдельное событие на каждый
-    /// обработанный файл, а окно перерисовывается чаще — на больших
-    /// директориях это может замедлить резервное копирование.
+    /// When enabled the engine sends a separate UI event for every file it
+    /// handles and the window repaints more often — on large directories that
+    /// can slow the backup down.
     #[serde(default)]
     pub show_progress_bar: bool,
-    /// Расписание автоматического запуска (по умолчанию выключено).
+    /// The schedule of automatic runs (disabled by default).
     #[serde(default)]
     pub schedule: Schedule,
-    /// Дата и время последнего запуска, формат `%d.%m.%Y %H:%M`.
+    /// Date and time of the last run, format `%d.%m.%Y %H:%M`.
     ///
-    /// Хранится в задании, а не только в состоянии UI, чтобы колонка
-    /// «Последний запуск» не обнулялась после закрытия приложения — задания
-    /// гоняет планировщик, и пользователю важно видеть результат.
+    /// Stored in the task rather than only in the UI state so that the "Last
+    /// run" column does not reset after the application closes — the scheduler
+    /// runs tasks on its own and the user needs to see the result.
     #[serde(default)]
     pub last_run: Option<String>,
-    /// Результат последнего запуска: `true` — успешно, `false` — ошибка,
-    /// `None` — запуск не завершался (или остановлен пользователем).
+    /// The result of the last run: `true` — success, `false` — an error,
+    /// `None` — the run did not finish (or the user stopped it).
     #[serde(default)]
     pub last_ok: Option<bool>,
-    /// Итог последнего запуска для колонки статуса: статистика, текст ошибки
-    /// или «остановлено».
+    /// The outcome of the last run for the status column: statistics, the error
+    /// text or "stopped".
     #[serde(default)]
     pub last_summary: Option<String>,
 }
 
+/// The format of the `Task::last_run` stamp. Shared: the window, the console and
+/// the scheduler all use it, and the scheduler tells by it whether the task ran
+/// after a missed slot.
+pub const STAMP_FORMAT: &str = "%d.%m.%Y %H:%M";
+
+impl Task {
+    /// Validate the whole task — the same checks the form makes before saving.
+    ///
+    /// The console commands `bsctl task add|edit` need this: JSON coming from a
+    /// file or stdin is unverified, and a broken task would land in `tasks.json`
+    /// and only show up during a run.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.name.trim().is_empty() {
+            return Err(t("err.task_name"));
+        }
+        self.source.validate()?;
+        self.destination.validate()?;
+        if self.source == self.destination {
+            return Err(t("err.same_endpoints"));
+        }
+        self.schedule.validate()?;
+        Ok(())
+    }
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lang::Lang;
+
+    /// The catalog language is process-wide, so a test that checks localized
+    /// captions pins the language and restores the previous value on drop.
+    struct Catalog(Lang);
+
+    impl Catalog {
+        fn pin(lang: Lang) -> Self {
+            let previous = crate::lang::current();
+            crate::lang::set(lang);
+            Catalog(previous)
+        }
+    }
+
+    impl Drop for Catalog {
+        fn drop(&mut self) {
+            crate::lang::set(self.0);
+        }
+    }
 
     #[test]
     fn old_tasks_json_without_schedule_loads_disabled() {
         let json = r#"{
             "id": "6f1f9b2c-0000-4000-8000-000000000001",
-            "name": "старое",
+            "name": "old",
             "source": { "type": "local", "path": "C:\\src" },
             "destination": { "type": "local", "path": "D:\\dst" },
             "algorithm": "ReplaceAll"
         }"#;
-        let task: Task = serde_json::from_str(json).expect("старый JSON должен читаться");
-        assert!(!task.schedule.enabled, "без поля расписание выключено");
+        let task: Task = serde_json::from_str(json).expect("old JSON must load");
+        assert!(!task.schedule.enabled, "without the field the schedule is off");
         assert_eq!(task.schedule, Schedule::default());
     }
 
@@ -497,10 +575,10 @@ mod tests {
 
     #[test]
     fn schedule_v02_fields_default_to_previous_behaviour() {
-        // Расписание из tasks.json версии 0.2: без новых полей.
+        // A schedule from a version 0.2 tasks.json: without the new fields.
         let json = r#"{ "enabled": true, "kind": "Daily", "time": "04:00",
                         "interval_minutes": 60, "weekdays": [] }"#;
-        let schedule: Schedule = serde_json::from_str(json).expect("старое расписание читается");
+        let schedule: Schedule = serde_json::from_str(json).expect("old schedule loads");
         assert_eq!(schedule.on_missed, MissedRunPolicy::Skip);
         assert_eq!(schedule.on_busy, BusyPolicy::Postpone);
         assert_eq!(schedule.retries, 0);
@@ -510,15 +588,15 @@ mod tests {
 
     #[test]
     fn task_without_last_run_fields_loads_empty() {
-        // tasks.json версии 0.2: в заданиях нет полей о последнем запуске.
+        // tasks.json of version 0.2: tasks have no last-run fields.
         let json = r#"{
             "id": "6f1f9b2c-0000-4000-8000-000000000002",
-            "name": "старое",
+            "name": "old",
             "source": { "type": "local", "path": "C:\\src" },
             "destination": { "type": "local", "path": "D:\\dst" },
             "algorithm": "ReplaceAll"
         }"#;
-        let task: Task = serde_json::from_str(json).expect("старое задание читается");
+        let task: Task = serde_json::from_str(json).expect("old task loads");
         assert!(task.last_run.is_none());
         assert!(task.last_ok.is_none());
         assert!(task.last_summary.is_none());
@@ -526,23 +604,23 @@ mod tests {
         let with_run = Task {
             last_run: Some("28.11.2026 14:05".to_string()),
             last_ok: Some(true),
-            last_summary: Some("скопировано: 3".to_string()),
+            last_summary: Some("copied: 3".to_string()),
             ..task
         };
         let text = serde_json::to_string(&with_run).unwrap();
         let back: Task = serde_json::from_str(&text).unwrap();
         assert_eq!(back.last_run.as_deref(), Some("28.11.2026 14:05"));
         assert_eq!(back.last_ok, Some(true));
-        assert_eq!(back.last_summary.as_deref(), Some("скопировано: 3"));
+        assert_eq!(back.last_summary.as_deref(), Some("copied: 3"));
     }
 
     #[test]
     fn schedule_validates_time_and_days() {
         let off = Schedule { enabled: false, time: " nonsense".to_string(), ..Default::default() };
-        assert!(off.validate().is_ok(), "выключенное расписание не проверяется");
+        assert!(off.validate().is_ok(), "a disabled schedule is not validated");
 
         let bad_time = Schedule { enabled: true, time: "25:70".to_string(), ..Default::default() };
-        assert!(bad_time.validate().is_err(), "времени 25:70 не бывает");
+        assert!(bad_time.validate().is_err(), "25:70 is not a time");
 
         let weekly_no_days = Schedule {
             enabled: true,
@@ -550,7 +628,7 @@ mod tests {
             time: "08:00".to_string(),
             ..Default::default()
         };
-        assert!(weekly_no_days.validate().is_err(), "нужен хотя бы один день недели");
+        assert!(weekly_no_days.validate().is_err(), "at least one weekday is required");
 
         let zero_interval = Schedule {
             enabled: true,
@@ -558,7 +636,7 @@ mod tests {
             interval_minutes: 0,
             ..Default::default()
         };
-        assert!(zero_interval.validate().is_err(), "нулевой интервал недопустим");
+        assert!(zero_interval.validate().is_err(), "a zero interval is not allowed");
     }
 
     #[test]
@@ -566,7 +644,7 @@ mod tests {
         let schedule = Schedule { enabled: true, time: "03:30".to_string(), ..Default::default() };
         let now = Local.with_ymd_and_hms(2026, 11, 28, 9, 0, 0).unwrap();
 
-        let next = schedule.next_run(now).expect("расписание активное");
+        let next = schedule.next_run(now).expect("the schedule is active");
         assert_eq!(next.format("%Y-%m-%d %H:%M").to_string(), "2026-11-29 03:30");
 
         let before = schedule
@@ -577,7 +655,7 @@ mod tests {
 
     #[test]
     fn weekly_next_run_skips_unselected_days() {
-        // 28.11.2026 — суббота (индекс 5), выбран только понедельник (индекс 0).
+        // 28.11.2026 is Saturday (index 5), only Monday (index 0) is selected.
         let schedule = Schedule {
             enabled: true,
             kind: ScheduleKind::Weekly,
@@ -586,13 +664,14 @@ mod tests {
             ..Default::default()
         };
         let now = Local.with_ymd_and_hms(2026, 11, 28, 12, 0, 0).unwrap();
-        let next = schedule.next_run(now).expect("расписание активное");
+        let next = schedule.next_run(now).expect("the schedule is active");
         assert_eq!(next.format("%Y-%m-%d %H:%M").to_string(), "2026-11-30 06:00");
         assert_eq!(next.weekday().num_days_from_monday(), 0);
     }
 
     #[test]
     fn interval_next_run_and_disabled_schedule() {
+        let _ru = Catalog::pin(Lang::Ru);
         let schedule = Schedule {
             enabled: true,
             kind: ScheduleKind::Interval,
@@ -602,9 +681,17 @@ mod tests {
         let now = Local.with_ymd_and_hms(2026, 11, 28, 23, 50, 0).unwrap();
         let next = schedule.next_run(now).unwrap();
         assert_eq!(next.format("%Y-%m-%d %H:%M").to_string(), "2026-11-29 00:35");
-        assert_eq!(schedule.short_label().unwrap(), "каждые 45 мин");
+        // The Russian rendering is verified through the key, not through a hard-coded
+        // string: the wording itself belongs to the translation table.
+        assert_eq!(
+            schedule.short_label().unwrap(),
+            tf("sched.short.interval", &[("n", "45")])
+        );
 
-        assert!(Schedule::default().next_run(now).is_none(), "выключенное расписание не запускается");
+        assert!(
+            Schedule::default().next_run(now).is_none(),
+            "a disabled schedule never runs"
+        );
     }
 
     #[test]
@@ -617,28 +704,28 @@ mod tests {
         };
         let now = Local.with_ymd_and_hms(2026, 11, 28, 9, 0, 0).unwrap();
 
-        // Сегодня в 03:30 прогон не выполнялся — есть что догонять.
+        // Nothing ran at 03:30 today — there is something to catch up.
         assert_eq!(
             schedule.missed_slot(now, None).map(|t| t.format("%H:%M").to_string()),
             Some("03:30".to_string())
         );
-        // Выполнялось позже этого момента — догонять не нужно.
+        // It ran after that moment — nothing to catch up.
         let ran = Local.with_ymd_and_hms(2026, 11, 28, 4, 0, 0).unwrap();
         assert!(schedule.missed_slot(now, Some(ran)).is_none());
-        // Выполнялось вчера — сегодняшний слот всё ещё пропущен.
+        // It ran yesterday — today's slot is still missed.
         let ran_yesterday = Local.with_ymd_and_hms(2026, 11, 27, 20, 0, 0).unwrap();
         assert!(schedule.missed_slot(now, Some(ran_yesterday)).is_some());
-        // Если время ещё не наступило — пропуска нет.
+        // If the time has not come yet, there is no miss.
         let early = Local.with_ymd_and_hms(2026, 11, 28, 2, 0, 0).unwrap();
         assert!(schedule.missed_slot(early, None).is_none());
-        // Выключенное расписание не догоняет.
+        // A disabled schedule never catches up.
         let off = Schedule { enabled: false, ..schedule };
         assert!(off.missed_slot(now, None).is_none());
     }
 
     #[test]
     fn missed_slot_for_weekly_and_interval() {
-        // 28.11.2026 — суббота, выбран понедельник: ближайший пропуск — 23.11.
+        // 28.11.2026 is Saturday, Monday is selected: the nearest miss is 23.11.
         let weekly = Schedule {
             enabled: true,
             kind: ScheduleKind::Weekly,
@@ -652,14 +739,14 @@ mod tests {
             Some("2026-11-23 06:00".to_string())
         );
 
-        // Интервал: догоняем только если задание уже выполнялось.
+        // Interval: we only catch up when the task has already run.
         let interval = Schedule {
             enabled: true,
             kind: ScheduleKind::Interval,
             interval_minutes: 30,
             ..Default::default()
         };
-        assert!(interval.missed_slot(now, None).is_none(), "первый запуск не пропуск");
+        assert!(interval.missed_slot(now, None).is_none(), "the first run is not a miss");
         let ran_two_hours_ago = now - chrono::Duration::hours(2);
         assert_eq!(
             interval.missed_slot(now, Some(ran_two_hours_ago)),
@@ -673,7 +760,7 @@ mod tests {
     fn retry_plan_respects_attempt_and_pause() {
         let now = Local.with_ymd_and_hms(2026, 11, 28, 12, 0, 0).unwrap();
         let off = Schedule { enabled: true, ..Default::default() };
-        assert!(off.retry_plan(1, now).is_none(), "повторы выключены");
+        assert!(off.retry_plan(1, now).is_none(), "retries are off");
 
         let schedule = Schedule {
             enabled: true,
@@ -682,8 +769,8 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(schedule.retry_plan(1, now), Some(now + chrono::Duration::minutes(10)));
-        assert!(schedule.retry_plan(3, now).is_none(), "попытки исчерпаны");
-        assert!(schedule.retry_plan(0, now).is_none(), "нумерация с единицы");
+        assert!(schedule.retry_plan(3, now).is_none(), "the attempts are used up");
+        assert!(schedule.retry_plan(0, now).is_none(), "numbering starts at one");
     }
 
     #[test]
@@ -694,7 +781,7 @@ mod tests {
             retry_after_minutes: 5,
             ..Default::default()
         };
-        assert!(too_many.validate().is_err(), "слишком много повторов");
+        assert!(too_many.validate().is_err(), "too many retries");
 
         let no_pause = Schedule {
             enabled: true,
@@ -702,10 +789,72 @@ mod tests {
             retry_after_minutes: 0,
             ..Default::default()
         };
-        assert!(no_pause.validate().is_err(), "для повторов нужна пауза");
+        assert!(no_pause.validate().is_err(), "retries need a pause");
 
         let off =
             Schedule { enabled: false, retries: 2, retry_after_minutes: 0, ..Default::default() };
-        assert!(off.validate().is_ok(), "выключенное расписание не проверяется");
+        assert!(off.validate().is_ok(), "a disabled schedule is not validated");
+    }
+
+    #[test]
+    fn task_validate_covers_endpoints_and_name() {
+        let local = || Endpoint::Local { path: "C:\\src".to_string() };
+        let task = Task {
+            id: Uuid::new_v4(),
+            name: "documents".to_string(),
+            source: local(),
+            destination: Endpoint::Local { path: "D:\\dst".to_string() },
+            algorithm: SyncAlgorithm::ReplaceAll,
+            show_progress_bar: false,
+            schedule: Schedule::default(),
+            last_run: None,
+            last_ok: None,
+            last_summary: None,
+        };
+        assert!(task.validate().is_ok(), "a correct task passes");
+
+        let no_name = Task { name: "  ".to_string(), ..task.clone() };
+        assert!(no_name.validate().is_err(), "an empty name");
+
+        let same = Task { destination: local(), ..task.clone() };
+        assert!(same.validate().is_err(), "source and destination are the same");
+
+        let no_host = Task {
+            destination: Endpoint::Ftp {
+                host: " ".to_string(),
+                port: 21,
+                user: "u".to_string(),
+                password: String::new(),
+                path: String::new(),
+            },
+            ..task.clone()
+        };
+        assert!(no_host.validate().is_err(), "an FTP without a host makes no sense");
+
+        let zero_port = Task {
+            destination: Endpoint::Ftp {
+                host: "ftp.example.com".to_string(),
+                port: 0,
+                user: "u".to_string(),
+                password: String::new(),
+                path: String::new(),
+            },
+            ..task.clone()
+        };
+        assert!(zero_port.validate().is_err(), "a zero port is not allowed");
+
+        let no_share = Task {
+            destination: Endpoint::Smb {
+                host: "192.168.1.10".to_string(),
+                share: String::new(),
+                path: String::new(),
+                user: String::new(),
+                password: String::new(),
+            },
+            ..task
+        };
+        assert!(no_share.validate().is_err(), "an SMB without a share is not valid");
     }
 }
+
+

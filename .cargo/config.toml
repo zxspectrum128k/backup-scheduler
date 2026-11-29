@@ -1,0 +1,11 @@
+# The tests of this project share global resources: a temporary data directory
+# (`tasks.json`, `runs.json`, the `stops\` folder) and the `BACKUP_SCHEDULER_DATA_DIR`
+# environment variable that defines it.
+#
+# Environment variables are process-wide: a parallel test unsets the variable when it
+# finishes, and a neighbouring test suddenly gets the real `%APPDATA%\BackupScheduler`
+# (or a directory that no longer exists). At runtime such races are covered by the `ipc`
+# locks and the atomic write, but in a test process it is simpler to be honest about the
+# order: a single thread. The full run takes about 1 second.
+[env]
+RUST_TEST_THREADS = "1"

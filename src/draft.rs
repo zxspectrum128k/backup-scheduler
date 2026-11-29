@@ -1,27 +1,53 @@
-//! Форма создания и редактирования задания (UI-черновик).
+//! The create/edit task form (the UI draft).
+//!
+//! This module belongs to the GUI binary (`src\main.rs`): it draws egui and opens
+//! the folder-picker dialog. The validation rules shared with the console live in
+//! `models::Task::validate`.
 
-use crate::models::{
-    BusyPolicy, Endpoint, MissedRunPolicy, Schedule, ScheduleKind, SyncAlgorithm, Task, WEEKDAYS,
+use backup_scheduler::lang::{self, t, tf};
+use backup_scheduler::models::{
+    BusyPolicy, Endpoint, MissedRunPolicy, Schedule, ScheduleKind, SyncAlgorithm, Task,
 };
 use eframe::egui;
 use uuid::Uuid;
 
-const KIND_LABELS: [&str; 3] = [
-    "Локальная директория",
-    "FTP-сервер",
-    "Samba-сервер (SMB)",
-];
+/// Captions of the end-point kind combo box. Taken from the catalog on every
+/// draw: the interface language can change while the window stays open.
+fn kind_labels() -> [String; 3] {
+    [t("draft.kind.local"), t("draft.kind.ftp"), t("draft.kind.smb")]
+}
 
-/// Черновик точки данных в форме.
+/// Width of a network field label: the captions have different lengths, and the
+/// column has to stay straight, otherwise the fields "jump" when the end-point
+/// type changes.
+const NET_LABEL_W: f32 = 152.0;
+
+/// Height of a "label + field" row — one line of text plus room for the frame.
+const FIELD_ROW_H: f32 = 22.0;
+
+/// Below this width a field becomes useless: it is better to drop the
+/// show-password button than to cut the value off.
+const MIN_FIELD_W: f32 = 120.0;
+
+/// Width of the "👁" button next to the password field.
+const EYE_W: f32 = 32.0;
+
+/// At this section width two network fields still fit in one row; below it they
+/// are drawn one per row.
+const TWO_FIELDS_MIN: f32 = 520.0;
+
+/// An end-point draft inside the form.
 #[derive(Clone)]
 pub struct DraftEndpoint {
-    pub kind: usize, // 0 — локально, 1 — FTP, 2 — SMB
+    pub kind: usize, // 0 — local, 1 — FTP, 2 — SMB
     pub path: String,
     pub host: String,
     pub port: String,
     pub user: String,
     pub password: String,
     pub share: String,
+    /// Show the password in the field (form state, not saved into `Task`).
+    pub show_password: bool,
 }
 
 impl Default for DraftEndpoint {
@@ -34,9 +60,95 @@ impl Default for DraftEndpoint {
             user: String::new(),
             password: String::new(),
             share: String::new(),
+            show_password: false,
         }
     }
 }
+
+/// A network field: label, value, a short in-field hint and a longer note under
+/// the field. Built as a list so that the layout (two fields per row or a single
+/// one) does not depend on the FTP/SMB set of fields.
+enum Field<'a> {
+    Text {
+        label: String,
+        value: &'a mut String,
+        hint: String,
+        note: String,
+    },
+    Password {
+        label: String,
+        value: &'a mut String,
+        show: &'a mut bool,
+        note: String,
+    },
+}
+
+impl Field<'_> {
+    /// Draw the field across the whole available column width.
+    fn draw(&mut self, ui: &mut egui::Ui) {
+        match self {
+            Field::Text { label, value, hint, note } => {
+                ui.horizontal(|ui| {
+                    ui.add_sized(
+                        [NET_LABEL_W, FIELD_ROW_H],
+                        egui::Label::new(label.as_str()).truncate(),
+                    );
+                    let width = (ui.available_width() - ui.spacing().item_spacing.x)
+                        .max(MIN_FIELD_W);
+                    ui.add(
+                        egui::TextEdit::singleline(*value)
+                            .desired_width(width)
+                            .hint_text(hint.as_str()),
+                    );
+                });
+                note_line(ui, note);
+            }
+            Field::Password { label, value, show, note } => {
+                // `show` is `&mut &mut bool` from the pattern: `&mut bool` comes
+                // out of a simple re-borrow, no need to dereference twice.
+                let show: &mut bool = show;
+                ui.horizontal(|ui| {
+                    ui.add_sized(
+                        [NET_LABEL_W, FIELD_ROW_H],
+                        egui::Label::new(label.as_str()).truncate(),
+                    );
+                    let spacing = ui.spacing().item_spacing.x;
+                    let available = ui.available_width() - spacing;
+                    // The "👁" button does not always fit: when there is not
+                    // enough room the field takes everything and the button goes
+                    // away.
+                    let with_eye = available - EYE_W >= MIN_FIELD_W;
+                    let width = if with_eye { available - EYE_W } else { available }.max(MIN_FIELD_W);
+                    ui.add(
+                        egui::TextEdit::singleline(*value)
+                            .password(!*show)
+                            .desired_width(width),
+                    );
+                    if with_eye {
+                        let caption = if *show { t("draft.hide_password") } else { t("draft.show_password") };
+                        ui.toggle_value(show, "👁").on_hover_text(caption);
+                    }
+                });
+                note_line(ui, note);
+            }
+        }
+    }
+}
+
+/// The small note under a field, aligned with its left edge.
+///
+/// Such texts do not read in `hint_text`: they are longer than the field, and the
+/// note has to stay visible at any window width and system scale.
+fn note_line(ui: &mut egui::Ui, note: &str) {
+    if note.is_empty() {
+        return;
+    }
+    ui.horizontal(|ui| {
+        ui.add_space(NET_LABEL_W + ui.spacing().item_spacing.x);
+        ui.label(egui::RichText::new(note).weak().small());
+    });
+}
+
 
 impl DraftEndpoint {
     fn from_endpoint(ep: &Endpoint) -> Self {
@@ -50,6 +162,7 @@ impl DraftEndpoint {
                 user: user.clone(),
                 password: password.clone(),
                 share: String::new(),
+                show_password: false,
             },
             Endpoint::Smb { host, share, path, user, password } => Self {
                 kind: 2,
@@ -59,97 +172,144 @@ impl DraftEndpoint {
                 user: user.clone(),
                 password: password.clone(),
                 share: share.clone(),
+                show_password: false,
             },
         }
     }
 
-    /// Отрисовать секцию точки. `id` — уникальный префикс для id виджетов.
+    /// Draw the end-point section. `id` is a unique prefix for widget ids.
+    ///
+    /// Field widths are computed from the space available instead of being
+    /// hard-coded: at Windows scaling of 125–150 % and in a narrow window a fixed
+    /// width cuts the value off ("192.1…", "aosip…"), and the in-field hint
+    /// becomes unreadable as well.
     pub fn ui(&mut self, ui: &mut egui::Ui, id: &str) {
+        let kinds = kind_labels();
         egui::ComboBox::from_id_salt(format!("{id}_kind"))
-            .selected_text(KIND_LABELS[self.kind.min(2)])
+            .selected_text(kinds[self.kind.min(2)].as_str())
             .show_ui(ui, |ui| {
-                for (i, label) in KIND_LABELS.iter().enumerate() {
-                    ui.selectable_value(&mut self.kind, i, *label);
+                for (i, label) in kinds.iter().enumerate() {
+                    ui.selectable_value(&mut self.kind, i, label.as_str());
                 }
             });
 
         ui.add_space(4.0);
-        match self.kind {
-            0 => {
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.path)
-                            .desired_width(380.0)
-                            .hint_text("C:\\Users\\me\\Documents"),
-                    );
-                    if ui.button("Обзор...").clicked() {
-                        if let Some(dir) = rfd::FileDialog::new().pick_folder() {
-                            self.path = dir.display().to_string();
-                        }
+        if self.kind == 0 {
+            ui.horizontal(|ui| {
+                // 110 px — room for the "Browse..." button including the gap.
+                let width = (ui.available_width() - 110.0).max(MIN_FIELD_W);
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.path)
+                        .desired_width(width)
+                        .hint_text("C:\\Users\\me\\Documents"),
+                );
+                if ui.button(t("draft.browse")).clicked() {
+                    if let Some(dir) = rfd::FileDialog::new().pick_folder() {
+                        self.path = dir.display().to_string();
                     }
-                });
+                }
+            });
+            return;
+        }
+
+        let ftp = self.kind == 1;
+        let mut fields = [
+            Field::Text {
+                label: if ftp { t("draft.host_ftp") } else { t("draft.host_smb") },
+                value: &mut self.host,
+                hint: if ftp { "ftp.example.com".into() } else { "192.168.1.10".into() },
+                note: if ftp {
+                    t("draft.host_note_ftp")
+                } else {
+                    t("draft.host_note_smb")
+                },
+            },
+            Field::Text {
+                label: if ftp { t("draft.port") } else { t("draft.share") },
+                value: if ftp { &mut self.port } else { &mut self.share },
+                hint: if ftp { "21".into() } else { "shared".into() },
+                note: String::new(),
+            },
+            Field::Text {
+                label: t("draft.user"),
+                value: &mut self.user,
+                hint: String::new(),
+                note: if ftp {
+                    t("draft.user_note_ftp")
+                } else {
+                    t("draft.user_note_smb")
+                },
+            },
+            Field::Password {
+                label: t("draft.password"),
+                value: &mut self.password,
+                show: &mut self.show_password,
+                note: if ftp {
+                    String::new()
+                } else {
+                    t("draft.password_note_smb")
+                },
+            },
+            Field::Text {
+                label: if ftp { t("draft.path_ftp") } else { t("draft.path_smb") },
+                value: &mut self.path,
+                hint: if ftp { "backups/2026".into() } else { "docs/2026".into() },
+                note: if ftp {
+                    t("draft.path_note_ftp")
+                } else {
+                    t("draft.path_note_smb")
+                },
+            },
+        ];
+
+        // Short pairs ("host + port", "user + password") share one row in a wide
+        // form; in a narrow one each field gets a row of its own.
+        if ui.available_width() >= TWO_FIELDS_MIN {
+            let spacing = ui.spacing().item_spacing.x;
+            let half = (ui.available_width() - spacing) / 2.0;
+            for row in fields.chunks_mut(2) {
+                if row.len() == 2 {
+                    let (first, second) = row.split_at_mut(1);
+                    ui.horizontal(|ui| {
+                        for field in [&mut first[0], &mut second[0]] {
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(half, 0.0),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| field.draw(ui),
+                            );
+                        }
+                    });
+                } else if let Some(only) = row.first_mut() {
+                    only.draw(ui);
+                }
             }
-            1 => {
-                egui::Grid::new(format!("{id}_ftp_grid")).spacing([8.0, 6.0]).show(ui, |ui| {
-                    ui.label("Хост:");
-                    ui.add(egui::TextEdit::singleline(&mut self.host).desired_width(220.0).hint_text("ftp.example.com"));
-                    ui.label("Порт:");
-                    ui.add(egui::TextEdit::singleline(&mut self.port).desired_width(60.0));
-                    ui.end_row();
-                    ui.label("Пользователь:");
-                    ui.add(egui::TextEdit::singleline(&mut self.user).desired_width(220.0));
-                    ui.label("Пароль:");
-                    ui.add(egui::TextEdit::singleline(&mut self.password).password(true).desired_width(140.0));
-                    ui.end_row();
-                    ui.label("Путь на сервере:");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.path)
-                            .desired_width(420.0)
-                            .hint_text("backups/2026 (пусто — корень пользователя)"),
-                    );
-                    ui.end_row();
-                });
-            }
-            _ => {
-                egui::Grid::new(format!("{id}_smb_grid")).spacing([8.0, 6.0]).show(ui, |ui| {
-                    ui.label("Хост / IP:");
-                    ui.add(egui::TextEdit::singleline(&mut self.host).desired_width(220.0).hint_text("192.168.1.10"));
-                    ui.label("Имя шары:");
-                    ui.add(egui::TextEdit::singleline(&mut self.share).desired_width(160.0).hint_text("shared"));
-                    ui.end_row();
-                    ui.label("Пользователь:");
-                    ui.add(egui::TextEdit::singleline(&mut self.user).desired_width(220.0).hint_text("пусто — текущая учётная запись"));
-                    ui.label("Пароль:");
-                    ui.add(egui::TextEdit::singleline(&mut self.password).password(true).desired_width(140.0));
-                    ui.end_row();
-                    ui.label("Путь в шаре:");
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.path)
-                            .desired_width(420.0)
-                            .hint_text("docs/2026 (пусто — корень шары)"),
-                    );
-                    ui.end_row();
-                });
+        } else {
+            for field in fields.iter_mut() {
+                field.draw(ui);
             }
         }
     }
 
-    /// Собрать модель точки из черновика.
+    /// Build the end-point model out of the draft values.
     pub fn build(&self) -> Result<Endpoint, String> {
         let path = self.path.trim().to_string();
         match self.kind {
             0 => {
                 if path.is_empty() {
-                    return Err("Укажите путь локальной директории".to_string());
+                    return Err(t("err.local_path"));
                 }
                 Ok(Endpoint::Local { path })
             }
             1 => {
                 let host = self.host.trim().to_string();
                 if host.is_empty() {
-                    return Err("FTP: укажите хост".to_string());
+                    return Err(t("err.ftp_host"));
                 }
-                let port: u16 = self.port.trim().parse().unwrap_or(21);
+                let port_raw = self.port.trim();
+                let port: u16 = match port_raw.parse() {
+                    Ok(port) if port > 0 => port,
+                    _ => return Err(tf("draft.ftp_port", &[("port", port_raw)])),
+                };
                 Ok(Endpoint::Ftp {
                     host,
                     port,
@@ -162,10 +322,10 @@ impl DraftEndpoint {
                 let host = self.host.trim().to_string();
                 let share = self.share.trim().trim_matches('/').to_string();
                 if host.is_empty() {
-                    return Err("SMB: укажите хост или IP-адрес".to_string());
+                    return Err(t("err.smb_host"));
                 }
                 if share.is_empty() {
-                    return Err("SMB: укажите имя шары".to_string());
+                    return Err(t("err.smb_share"));
                 }
                 Ok(Endpoint::Smb {
                     host,
@@ -175,43 +335,43 @@ impl DraftEndpoint {
                     password: self.password.clone(),
                 })
             }
-            _ => Err("Неизвестный тип точки".to_string()),
+            _ => Err(t("draft.unknown_kind")),
         }
     }
 }
 
-/// Действие, выполненное в форме.
+/// The action performed in the form.
 pub enum DraftAction {
     Save,
     Cancel,
 }
 
-/// Черновик задания в форме.
+/// The task draft shown in the form.
 pub struct TaskDraft {
     pub id: Option<Uuid>,
     pub name: String,
     pub algorithm: usize,
     pub source: DraftEndpoint,
     pub destination: DraftEndpoint,
-    /// См. `Task::show_progress_bar`.
+    /// See `Task::show_progress_bar`.
     pub show_progress_bar: bool,
-    /// См. `Task::schedule` — расписание автозапуска.
+    /// See `Task::schedule` — the automatic-run schedule.
     pub schedule_enabled: bool,
-    /// Индекс в `ScheduleKind::ALL`.
+    /// Index into `ScheduleKind::ALL`.
     pub schedule_kind: usize,
-    /// Время в формате `ЧЧ:ММ` (для ежедневного и недельного расписаний).
+    /// Time as `HH:MM` (for the daily and weekly schedules).
     pub schedule_time: String,
-    /// Интервал в минутах (в виде строки — это поле формы).
+    /// Interval in minutes (a string — it is a form field).
     pub schedule_interval: String,
-    /// Отмеченные дни недели: индексы 0 (Пн) ... 6 (Вс).
+    /// Ticked weekdays: indices 0 (Mon) ... 6 (Sun).
     pub schedule_days: Vec<usize>,
-    /// Индекс в `MissedRunPolicy::ALL` — что делать с пропущенным запуском.
+    /// Index into `MissedRunPolicy::ALL` — what to do with a missed run.
     pub schedule_on_missed: usize,
-    /// Индекс в `BusyPolicy::ALL` — что делать, если прогон ещё идёт.
+    /// Index into `BusyPolicy::ALL` — what to do while a run is still going.
     pub schedule_on_busy: usize,
-    /// Число повторов после ошибки (строка — это поле формы).
+    /// Number of retries after an error (a string — it is a form field).
     pub schedule_retries: String,
-    /// Пауза перед повтором, минут (строка — это поле формы).
+    /// Pause before a retry, in minutes (a string — it is a form field).
     pub schedule_retry_after: String,
     pub error: Option<String>,
 }
@@ -281,40 +441,33 @@ impl TaskDraft {
         }
     }
 
-    /// Отрисовать форму; вернуть действие, если пользователь его выполнил.
+    /// Draw the form; return the action the user performed, if any.
     pub fn ui(&mut self, ui: &mut egui::Ui) -> Option<DraftAction> {
-        ui.label("Название задания:");
+        ui.label(t("draft.name"));
         ui.add(
             egui::TextEdit::singleline(&mut self.name)
                 .desired_width(420.0)
-                .hint_text("Например: Документы → FTP"),
+                .hint_text(t("draft.name_hint")),
         );
 
         ui.add_space(8.0);
-        ui.strong("Источник");
+        ui.strong(t("draft.source"));
         self.source.ui(ui, "source");
 
         ui.add_space(8.0);
-        ui.strong("Назначение");
+        ui.strong(t("draft.destination"));
         self.destination.ui(ui, "dest");
 
         ui.add_space(8.0);
-        ui.strong("Алгоритм синхронизации");
+        ui.strong(t("draft.algorithm"));
         for (i, algo) in SyncAlgorithm::ALL.iter().enumerate() {
             ui.radio_value(&mut self.algorithm, i, algo.label());
         }
 
         ui.add_space(8.0);
-        ui.strong("Дополнительно");
-        ui.checkbox(&mut self.show_progress_bar, "Показывать прогресс-бар");
-        ui.label(
-            egui::RichText::new(
-                "Внимание: прогресс-бар обновляется на каждом файле и может \
-                 замедлять процесс резервного копирования больших директорий.",
-            )
-            .small()
-            .weak(),
-        );
+        ui.strong(t("draft.extra"));
+        ui.checkbox(&mut self.show_progress_bar, t("draft.progress_bar"));
+        ui.label(egui::RichText::new(t("draft.progress_warning")).small().weak());
 
         ui.add_space(8.0);
         self.schedule_ui(ui);
@@ -327,7 +480,7 @@ impl TaskDraft {
         ui.add_space(10.0);
         let mut action = None;
         ui.horizontal(|ui| {
-            if ui.button("Сохранить").clicked() {
+            if ui.button(t("draft.save")).clicked() {
                 match self.build() {
                     Ok(_) => {
                         self.error = None;
@@ -336,23 +489,19 @@ impl TaskDraft {
                     Err(e) => self.error = Some(e),
                 }
             }
-            if ui.button("Отмена").clicked() {
+            if ui.button(t("draft.cancel")).clicked() {
                 action = Some(DraftAction::Cancel);
             }
         });
         action
     }
 
-    /// Секция формы «Расписание автозапуска».
+    /// The "Automatic runs" section of the form.
     fn schedule_ui(&mut self, ui: &mut egui::Ui) {
-        ui.strong("Расписание автозапуска");
-        ui.checkbox(&mut self.schedule_enabled, "Выполнять автоматически");
+        ui.strong(t("draft.schedule"));
+        ui.checkbox(&mut self.schedule_enabled, t("draft.schedule_enabled"));
         if !self.schedule_enabled {
-            ui.label(
-                egui::RichText::new("Задание будет запускаться только кнопкой «▶ Запустить».")
-                    .small()
-                    .weak(),
-            );
+            ui.label(egui::RichText::new(t("draft.schedule_off")).small().weak());
             return;
         }
 
@@ -364,7 +513,7 @@ impl TaskDraft {
 
             if kind != ScheduleKind::Interval {
                 ui.horizontal(|ui| {
-                    ui.label("Время (ЧЧ:ММ):");
+                    ui.label(t("draft.schedule_time"));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.schedule_time)
                             .desired_width(80.0)
@@ -376,7 +525,7 @@ impl TaskDraft {
             match kind {
                 ScheduleKind::Interval => {
                     ui.horizontal(|ui| {
-                        ui.label("Интервал, минут:");
+                        ui.label(t("draft.schedule_interval"));
                         ui.add(
                             egui::TextEdit::singleline(&mut self.schedule_interval)
                                 .desired_width(80.0)
@@ -387,10 +536,10 @@ impl TaskDraft {
                 ScheduleKind::Daily => {}
                 ScheduleKind::Weekly => {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Дни недели:");
-                        for (i, label) in WEEKDAYS.iter().enumerate() {
+                        ui.label(t("draft.schedule_days"));
+                        for (i, label) in lang::weekdays().iter().enumerate() {
                             let mut on = self.schedule_days.contains(&i);
-                            if ui.checkbox(&mut on, *label).changed() {
+                            if ui.checkbox(&mut on, label.as_str()).changed() {
                                 if on {
                                     if !self.schedule_days.contains(&i) {
                                         self.schedule_days.push(i);
@@ -404,35 +553,27 @@ impl TaskDraft {
                 }
             }
 
-            ui.label(
-                egui::RichText::new(
-                    "Автозапуск работает, пока приложение открыто (в том числе \
-                     свёрнутым в трей). После закрытия окна по крестику задания \
-                     продолжают выполняться по расписанию.",
-                )
-                .small()
-                .weak(),
-            );
+            ui.label(egui::RichText::new(t("draft.schedule_note")).small().weak());
 
             ui.add_space(4.0);
-            ui.label("Если момент запуска прошёл (компьютер спал, приложение закрыто):");
+            ui.label(t("draft.schedule_missed"));
             for (i, policy) in MissedRunPolicy::ALL.iter().enumerate() {
                 ui.radio_value(&mut self.schedule_on_missed, i, policy.label());
             }
 
-            ui.label("Если задание ещё выполняется в этот момент:");
+            ui.label(t("draft.schedule_busy"));
             for (i, policy) in BusyPolicy::ALL.iter().enumerate() {
                 ui.radio_value(&mut self.schedule_on_busy, i, policy.label());
             }
 
             ui.horizontal(|ui| {
-                ui.label("Повторы после ошибки:");
+                ui.label(t("draft.schedule_retries"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.schedule_retries)
                         .desired_width(50.0)
                         .hint_text("0"),
                 );
-                ui.label(", пауза, минут:");
+                ui.label(t("draft.schedule_pause"));
                 ui.add(
                     egui::TextEdit::singleline(&mut self.schedule_retry_after)
                         .desired_width(50.0)
@@ -440,20 +581,15 @@ impl TaskDraft {
                 );
             });
             ui.label(
-                egui::RichText::new(
-                    "0 повторов — после ошибки запуск только по расписанию или кнопкой. \
-                     Остановленное кнопкой «⏹ Остановить» задание не повторяется.",
-                )
-                .small()
-                .weak(),
+                egui::RichText::new(t("draft.schedule_retries_note")).small().weak(),
             );
         });
     }
 
-    /// Собрать расписание из полей формы.
+    /// Build the schedule out of the form fields.
     fn build_schedule(&self) -> Result<Schedule, String> {
-        // Повторы относятся только к автоматическим запускам: для выключенного
-        // расписания обнуляем, чтобы в файл не попадали «мёртвые» настройки.
+        // Retries only concern automatic runs: with the schedule switched off we
+        // zero them so that "dead" settings never reach the file.
         let retries: u8 = if self.schedule_enabled {
             self.schedule_retries.trim().parse().unwrap_or(0)
         } else {
@@ -480,15 +616,15 @@ impl TaskDraft {
         Ok(schedule)
     }
 
-    /// Собрать готовое задание, проверив поля.
+    /// Build the finished task after checking the fields.
     pub fn build(&self) -> Result<Task, String> {
         if self.name.trim().is_empty() {
-            return Err("Укажите название задания".to_string());
+            return Err(t("err.task_name"));
         }
         let source = self.source.build()?;
         let destination = self.destination.build()?;
         if source == destination {
-            return Err("Источник и назначение совпадают".to_string());
+            return Err(t("err.same_endpoints"));
         }
         let schedule = self.build_schedule()?;
         Ok(Task {
@@ -499,8 +635,8 @@ impl TaskDraft {
             algorithm: SyncAlgorithm::ALL[self.algorithm.min(SyncAlgorithm::ALL.len() - 1)],
             show_progress_bar: self.show_progress_bar,
             schedule,
-            // Сведения о последнем запуске — не часть формы: их сохраняет
-            // `BackupApp::apply_draft` из существующего задания.
+            // Information about the last run is not part of the form:
+            // `BackupApp::apply_draft` keeps it from the existing task.
             last_run: None,
             last_ok: None,
             last_summary: None,

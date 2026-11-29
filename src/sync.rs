@@ -1,11 +1,13 @@
-//! Движок синхронизации.
+//! The synchronization engine.
 //!
-//! Поддерживаются три типа точек: локальная директория, FTP-сервер и
-//! Samba/SMB-сервер (через UNC-путь `\\host\share`; при заданных учётных
-//! данных подключение монтируется командой `net use`).
+//! Three endpoint kinds are supported: a local directory, an FTP server and a
+//! Samba/SMB server (via the UNC path `\\host\share`; when credentials are
+//! given the share is mounted with `net use`).
 //!
-//! Относительные пути внутри дерева всегда используют разделитель `/`.
+//! Relative paths inside the file tree always use `/` as the separator;
+//! `Path::join` converts them for the Windows file system.
 
+use crate::lang::{t, tf};
 use crate::models::{Endpoint, SyncAlgorithm, Task};
 use chrono::Local;
 use std::collections::BTreeMap;
@@ -15,14 +17,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use suppaftp::FtpStream;
 
-/// События выполнения задания, отправляемые в UI.
+/// Task execution events sent to the UI (or to the console printer).
 #[derive(Clone, Debug)]
 pub enum Progress {
-    /// Очередная строка журнала: что сейчас делает движок.
+    /// A journal line: what the engine is doing right now.
     Info(String),
-    /// Промежуточный прогресс: обработано `done` файлов из `total`,
-    /// всего скопировано `copied`. Отправляется только когда у задания
-    /// включён `Task::show_progress_bar`.
+    /// Intermediate progress: `done` of `total` files processed, `copied`
+    /// copied in total. Only sent when the task has `Task::show_progress_bar`.
     Step {
         done: usize,
         total: usize,
@@ -31,11 +32,13 @@ pub enum Progress {
     Done(Result<SyncStats, String>),
 }
 
-/// Текст ошибки, когда выполнение прервано кнопкой «⏹ Остановить».
-/// По нему UI отличает остановку пользователем от настоящей ошибки.
-pub const STOP_MESSAGE: &str = "Задание остановлено пользователем";
+/// Error text used when execution is interrupted with the "⏹ Stop" button. It is an
+/// internal sentinel, never shown to the user: the UI and the console compare against
+/// it to tell a user stop from a real error and print the localized `run.stopped`
+/// wording instead, so the value itself is deliberately not translated.
+pub const STOP_MESSAGE: &str = "task stopped by the user";
 
-/// Итоговая статистика выполнения.
+/// Final statistics of a run.
 #[derive(Clone, Debug, Default)]
 pub struct SyncStats {
     pub files_copied: usize,
@@ -45,10 +48,26 @@ pub struct SyncStats {
     pub bytes_copied: u64,
 }
 
-/// Обёртка над колбэком отчётов: знает всего файлов источника и считает
-/// прогресс. Шаги прогресса (`Progress::Step`) рассылаются только при
-/// включённом прогресс-баре — лишняя переписка с UI и перерисовки окна
-/// заметно замедляют прогон на больших деревьях.
+/// Human-readable run summary: a single line in the "Last run" column, in the
+/// window journal and in `bsctl task run` output — otherwise two versions get
+/// edited independently and start to drift apart.
+pub fn summary_text(stats: &SyncStats) -> String {
+    tf(
+        "sync.summary",
+        &[
+            ("copied", &stats.files_copied.to_string()),
+            ("skipped", &stats.files_skipped.to_string()),
+            ("deleted", &stats.files_deleted.to_string()),
+            ("versioned", &stats.files_versioned.to_string()),
+            ("bytes", &stats.bytes_copied.to_string()),
+        ],
+    )
+}
+
+/// Wrapper around the report callback: knows the total number of source files
+/// and tracks progress. Progress steps (`Progress::Step`) are only broadcast
+/// when the progress bar is enabled — the extra UI traffic and repaints
+/// noticeably slow down runs over large trees.
 struct Reporter<'a> {
     report: &'a mut dyn FnMut(Progress),
     total: usize,
@@ -57,13 +76,13 @@ struct Reporter<'a> {
 }
 
 impl Reporter<'_> {
-    /// Отправить строку журнала.
+    /// Send a journal line.
     fn info(&mut self, msg: impl Into<String>) {
         (self.report)(Progress::Info(msg.into()));
     }
 
-    /// Отметить завершение обработки одного файла (копия, пропуск или
-    /// версия) и при необходимости отправить шаг прогресса.
+    /// Mark one file as processed (copy, skip or version) and send a progress
+    /// step if the progress bar is enabled.
     fn step(&mut self, stats: &SyncStats) {
         self.done += 1;
         if self.show_progress {
@@ -76,16 +95,21 @@ impl Reporter<'_> {
     }
 }
 
-/// Выполнить задание: прогресс передаётся через колбэк `report`, досрочная
-/// остановка — по флагу `cancel` (проверяется между файлами и между
-/// директориями, поэтому начатый файл будет дописан целиком).
-/// Всегда завершается событием `Progress::Done`.
-pub fn run_sync(task: &Task, cancel: &AtomicBool, mut report: impl FnMut(Progress) + Send) {
+/// Run a task: progress is reported through the `report` callback, early stop
+/// through the `cancel` flag (checked between files and between directories, so
+/// a file that already started is finished completely).
+/// Always ends with a `Progress::Done` event.
+///
+/// The engine runs on the caller's thread, so the callback is not required to
+/// be `Send`: the window uses it to push a line into an `mpsc` channel, the
+/// console to print it to its own `stdout` (and `StdoutLock` is exactly
+/// `!Send`).
+pub fn run_sync(task: &Task, cancel: &AtomicBool, mut report: impl FnMut(Progress)) {
     let result = do_sync(task, cancel, &mut report);
     report(Progress::Done(result));
 }
 
-/// Проверить запрос на остановку: `Err(STOP_MESSAGE)`, если флаг выставлен.
+/// Check for a stop request: `Err(STOP_MESSAGE)` when the flag is set.
 fn check_cancel(cancel: &AtomicBool) -> Result<(), String> {
     if cancel.load(Ordering::Relaxed) {
         Err(STOP_MESSAGE.to_string())
@@ -101,25 +125,22 @@ fn do_sync(
 ) -> Result<SyncStats, String> {
     let mut stats = SyncStats::default();
     check_cancel(cancel)?;
-    report(Progress::Info(format!(
-        "Начало синхронизации: {}",
-        task.algorithm.label()
-    )));
+    report(Progress::Info(tf("sync.start", &[("algo", &task.algorithm.label())])));
 
-    // SMB: при заданных учётных данных авторизуемся через `net use`.
+    // SMB: authorize with `net use` when credentials were provided.
     for ep in [&task.source, &task.destination] {
         if let Endpoint::Smb { host, share, user, password, .. } = ep {
             smb_ensure_connection(host, share, user, password)?;
         }
     }
 
-    // FTP-сессии открываем один раз на время всего прогона.
+    // Open the FTP sessions once for the whole run.
     let mut src_ftp: Option<FtpStream> = match &task.source {
         Endpoint::Ftp { host, port, user, password, path } => {
             let mut f = ftp_open(host, *port, user, password)?;
             let p = path.trim_matches('/');
             if !p.is_empty() {
-                f.cwd(p).map_err(|e| format!("FTP: не удалось войти в «{path}»: {e}"))?;
+                f.cwd(p).map_err(|e| tf("sync.err.ftp_cwd", &[("path", path), ("error", e.to_string().as_str())]))?;
             }
             Some(f)
         }
@@ -131,7 +152,7 @@ fn do_sync(
             let p = path.trim_matches('/');
             if !p.is_empty() {
                 ftp_ensure_dir(&mut f, p)?;
-                f.cwd(p).map_err(|e| format!("FTP: не удалось войти в «{path}»: {e}"))?;
+                f.cwd(p).map_err(|e| tf("sync.err.ftp_cwd", &[("path", path), ("error", e.to_string().as_str())]))?;
             }
             Some(f)
         }
@@ -139,26 +160,26 @@ fn do_sync(
     };
 
     let src_files = list_files(&task.source, src_ftp.as_mut(), cancel)
-        .map_err(|e| format!("Источник недоступен: {e}"))?;
-    // Назначение может ещё не существовать — считаем его пустым.
+        .map_err(|e| tf("sync.err.source_unavailable", &[("error", e.to_string().as_str())]))?;
+    // The destination may not exist yet — treat it as empty.
     let mut dst_files = list_files(&task.destination, dst_ftp.as_mut(), cancel)
         .unwrap_or_default();
     check_cancel(cancel)?;
 
-    // Счётчик прогресса + рассылка событий в UI.
+    // Progress counter + event broadcasting to the UI.
     let mut rep = Reporter {
         report,
         total: src_files.len(),
         done: 0,
         show_progress: task.show_progress_bar,
     };
-    rep.info(format!("В источнике найдено файлов: {}", src_files.len()));
+    rep.info(tf("sync.files_found", &[("count", &src_files.len().to_string())]));
 
     match task.algorithm {
         SyncAlgorithm::CleanThenCopy => {
-            rep.info("Очистка точки назначения...".to_string());
+            rep.info(t("sync.cleaning"));
             stats.files_deleted = delete_all(&task.destination, dst_ftp.as_mut(), cancel)?;
-            rep.info(format!("Удалено файлов: {}", stats.files_deleted));
+            rep.info(tf("sync.deleted", &[("count", &stats.files_deleted.to_string())]));
             dst_files.clear();
             copy_all(
                 &task.source, src_ftp.as_mut(),
@@ -184,7 +205,7 @@ fn do_sync(
                     }
                     let saved = version_destination_file(&task.destination, dst_ftp.as_mut(), rel)?;
                     stats.files_versioned += 1;
-                    rep.info(format!("Старая версия сохранена: {rel} → {saved}"));
+                    rep.info(tf("sync.version_saved", &[("rel", rel), ("saved", &saved)]));
                 }
                 copy_one(
                     &task.source, src_ftp.as_mut(),
@@ -199,7 +220,7 @@ fn do_sync(
 }
 
 // ---------------------------------------------------------------------------
-// Копирование
+// Copying
 // ---------------------------------------------------------------------------
 
 #[allow(clippy::too_many_arguments)]
@@ -227,7 +248,7 @@ fn copy_one(
     cancel: &AtomicBool,
 ) -> Result<(), String> {
     check_cancel(cancel)?;
-    rep.info(format!("Копирование: {rel}"));
+    rep.info(tf("sync.copying", &[("file", rel)]));
     let data = read_file(src, src_ftp, rel)?;
     write_file(dst, dst_ftp, rel, &data)?;
     stats.files_copied += 1;
@@ -237,23 +258,25 @@ fn copy_one(
 }
 
 // ---------------------------------------------------------------------------
-// Чтение/запись/удаление файлов в произвольной точке
+// Reading / writing / deleting files at an arbitrary endpoint
 // ---------------------------------------------------------------------------
 
 fn read_file(ep: &Endpoint, ftp: Option<&mut FtpStream>, rel: &str) -> Result<Vec<u8>, String> {
     match ep {
         Endpoint::Local { path } => fs::read(Path::new(path).join(rel))
-            .map_err(|e| format!("Чтение {rel}: {e}")),
+            .map_err(|e| tf("sync.err.read", &[("file", rel), ("error", e.to_string().as_str())])),
         Endpoint::Smb { host, share, .. } => fs::read(unc_root(host, share).join(rel))
-            .map_err(|e| format!("Чтение {rel}: {e}")),
+            .map_err(|e| tf("sync.err.read", &[("file", rel), ("error", e.to_string().as_str())])),
         Endpoint::Ftp { .. } => {
-            let ftp = ftp.ok_or("FTP-сессия не открыта")?;
+            let ftp = ftp.ok_or_else(|| t("sync.err.ftp_session"))?;
             let mut stream = ftp
                 .retr_as_stream(rel)
                 .map_err(|e| format!("RETR {rel}: {e}"))?;
             let mut buf = Vec::new();
-            stream.read_to_end(&mut buf).map_err(|e| format!("Чтение потока {rel}: {e}"))?;
-            drop(stream); // завершает передачу
+            stream
+                .read_to_end(&mut buf)
+                .map_err(|e| tf("sync.err.read_stream", &[("file", rel), ("error", e.to_string().as_str())]))?;
+            drop(stream); // finishes the transfer
             Ok(buf)
         }
     }
@@ -269,7 +292,7 @@ fn write_file(
         Endpoint::Local { path } => fs_store(Path::new(path), rel, data),
         Endpoint::Smb { host, share, .. } => fs_store(&unc_root(host, share), rel, data),
         Endpoint::Ftp { .. } => {
-            let ftp = ftp.ok_or("FTP-сессия не открыта")?;
+            let ftp = ftp.ok_or_else(|| t("sync.err.ftp_session"))?;
             if let Some(dir) = rel.rsplit_once('/').map(|(d, _)| d) {
                 ftp_ensure_dir(ftp, dir)?;
             }
@@ -284,9 +307,9 @@ fn write_file(
 fn fs_store(root: &Path, rel: &str, data: &[u8]) -> Result<(), String> {
     let target = root.join(rel);
     if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("Создание директории: {e}"))?;
+        fs::create_dir_all(parent).map_err(|e| tf("sync.err.mkdir", &[("error", e.to_string().as_str())]))?;
     }
-    fs::write(&target, data).map_err(|e| format!("Запись {rel}: {e}"))
+    fs::write(&target, data).map_err(|e| tf("sync.err.write", &[("file", rel), ("error", e.to_string().as_str())]))
 }
 
 fn delete_all(
@@ -297,7 +320,9 @@ fn delete_all(
     match ep {
         Endpoint::Local { path } => fs_delete_all(Path::new(path), cancel),
         Endpoint::Smb { host, share, .. } => fs_delete_all(&unc_root(host, share), cancel),
-        Endpoint::Ftp { .. } => ftp_delete_all(ftp.ok_or("FTP-сессия не открыта")?, cancel),
+        Endpoint::Ftp { .. } => {
+            ftp_delete_all(ftp.ok_or_else(|| t("sync.err.ftp_session"))?, cancel)
+        }
     }
 }
 
@@ -312,7 +337,7 @@ fn version_destination_file(
         Endpoint::Local { path } => fs_rename(Path::new(path), rel, &new_rel),
         Endpoint::Smb { host, share, .. } => fs_rename(&unc_root(host, share), rel, &new_rel),
         Endpoint::Ftp { .. } => {
-            let ftp = ftp.ok_or("FTP-сессия не открыта")?;
+            let ftp = ftp.ok_or_else(|| t("sync.err.ftp_session"))?;
             ftp.rename(rel, &new_rel).map_err(|e| format!("RNFR/RNTO {rel}: {e}"))?;
             Ok(new_rel)
         }
@@ -338,12 +363,12 @@ fn versioned_rel(rel: &str, stamp: &str) -> String {
 fn fs_rename(root: &Path, rel: &str, new_rel: &str) -> Result<String, String> {
     let from = root.join(rel);
     let to = root.join(new_rel);
-    fs::rename(&from, &to).map_err(|e| format!("Переименование {rel}: {e}"))?;
+    fs::rename(&from, &to).map_err(|e| tf("sync.err.rename", &[("file", rel), ("error", e.to_string().as_str())]))?;
     Ok(new_rel.to_string())
 }
 
 // ---------------------------------------------------------------------------
-// Обход директорий (локальный / SMB через UNC)
+// Directory traversal (local / SMB through UNC)
 // ---------------------------------------------------------------------------
 
 fn unc_root(host: &str, share: &str) -> PathBuf {
@@ -397,7 +422,7 @@ fn fs_delete_all(root: &Path, cancel: &AtomicBool) -> Result<usize, String> {
     Ok(count)
 }
 
-/// Список всех файлов точки: относительный путь → размер в байтах.
+/// List every file of an endpoint: relative path → size in bytes.
 fn list_files(
     ep: &Endpoint,
     ftp: Option<&mut FtpStream>,
@@ -415,7 +440,7 @@ fn list_files(
             Ok(out)
         }
         Endpoint::Ftp { .. } => {
-            let ftp = ftp.ok_or("FTP-сессия не открыта")?;
+            let ftp = ftp.ok_or_else(|| t("sync.err.ftp_session"))?;
             let mut out = BTreeMap::new();
             ftp_walk(ftp, "", &mut out, cancel)?;
             Ok(out)
@@ -431,22 +456,24 @@ fn ftp_open(host: &str, port: u16, user: &str, password: &str) -> Result<FtpStre
     let mut ftp = FtpStream::connect((host, port))
         .map_err(|e| format!("FTP {host}:{port}: {e}"))?;
     ftp.login(user, password)
-        .map_err(|e| format!("FTP вход {user}@{host}: {e}"))?;
+        .map_err(|e| tf("sync.err.ftp_login", &[("user", user), ("host", host), ("error", e.to_string().as_str())]))?;
     Ok(ftp)
 }
 
-/// Создать цепочку директорий (аналог `mkdir -p`) относительно текущей директории.
+/// Create a chain of directories (`mkdir -p` equivalent) relative to the
+/// current directory.
 fn ftp_ensure_dir(ftp: &mut FtpStream, rel: &str) -> Result<(), String> {
     let start = ftp.pwd().map_err(|e| format!("FTP PWD: {e}"))?;
     for seg in rel.split('/').filter(|s| !s.is_empty()) {
-        let _ = ftp.mkdir(seg); // если уже существует — ошибка не важна
+        let _ = ftp.mkdir(seg); // an existing directory is not an error here
         ftp.cwd(seg).map_err(|e| format!("FTP CD {seg}: {e}"))?;
     }
-    ftp.cwd(&start).map_err(|e| format!("FTP CD назад: {e}"))?;
+    ftp.cwd(&start)
+        .map_err(|e| tf("sync.err.ftp_cwd_back", &[("error", e.to_string().as_str())]))?;
     Ok(())
 }
 
-/// Рекурсивно собрать все файлы: относительный путь → размер в байтах.
+/// Recursively collect every file: relative path → size in bytes.
 fn ftp_walk(
     ftp: &mut FtpStream,
     rel: &str,
@@ -458,7 +485,7 @@ fn ftp_walk(
     let lines = ftp.list(Some(arg)).map_err(|e| format!("FTP LIST {arg}: {e}"))?;
     for line in lines {
         if line.is_empty() || line.starts_with("total") || line.starts_with('l') {
-            continue; // пропускаем заголовок и символические ссылки
+            continue; // skip the header line and symbolic links
         }
         let is_dir = line.starts_with('d');
         let name = match parse_list_name(&line) {
@@ -479,7 +506,7 @@ fn ftp_walk(
     Ok(())
 }
 
-/// Имя файла/директории из строки Unix-вывода LIST (всё после 8-го поля).
+/// File/directory name from a Unix-style LIST line (everything after the 8th field).
 fn parse_list_name(line: &str) -> Option<String> {
     let mut parts = line.splitn(9, char::is_whitespace);
     for _ in 0..8 {
@@ -527,16 +554,16 @@ fn ftp_delete_all(ftp: &mut FtpStream, cancel: &AtomicBool) -> Result<usize, Str
     }
     let mut dirs = Vec::new();
     ftp_list_dirs(ftp, "", &mut dirs, cancel)?;
-    // Вложенные директории удаляем первыми.
+    // Delete nested directories first.
     dirs.sort_by_key(|d| std::cmp::Reverse(d.split('/').count()));
     for dir in &dirs {
-        let _ = ftp.rmdir(dir); // пустая или занятая — не критично
+        let _ = ftp.rmdir(dir); // non-empty or busy — not critical
     }
     Ok(count)
 }
 
 // ---------------------------------------------------------------------------
-// SMB: авторизация через `net use`
+// SMB: authorization through `net use`
 // ---------------------------------------------------------------------------
 
 fn smb_ensure_connection(
@@ -546,7 +573,7 @@ fn smb_ensure_connection(
     password: &str,
 ) -> Result<(), String> {
     if user.trim().is_empty() {
-        return Ok(()); // используем текущие учётные данные Windows
+        return Ok(()); // use the current Windows credentials
     }
     let unc = format!(r"\\{host}\{share}");
     let mut cmd = std::process::Command::new("net");
@@ -561,7 +588,8 @@ fn smb_ensure_connection(
         let msg = String::from_utf8_lossy(&out.stdout).trim().to_string();
         let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
         let text = if msg.is_empty() { err } else { msg };
-        // Уже подключено — это не ошибка.
+        // Already connected — that is not an error. The wording check covers
+        // both English and Russian `net use` output (localized Windows).
         if text.contains("already") || text.contains("уже") || text.contains("1219") {
             return Ok(());
         }
@@ -613,7 +641,7 @@ mod tests {
                 done: 0,
                 show_progress: true,
             };
-            rep.info("строка журнала".to_string());
+            rep.info("journal line".to_string());
             rep.step(&stats);
             rep.step(&stats);
         }
@@ -639,20 +667,20 @@ mod tests {
                 done: 0,
                 show_progress: false,
             };
-            rep.info("строка журнала".to_string());
+            rep.info("journal line".to_string());
             rep.step(&stats);
             rep.step(&stats);
         }
-        // Только строки журнала, шагов прогресса нет.
+        // Journal lines only, no progress steps.
         assert_eq!(events.len(), 1);
         assert!(matches!(events[0], Progress::Info(_)));
     }
 
-    /// Локальная точка во временной директории (очищается перед тестом).
+    /// A local endpoint inside a temporary directory (cleaned before the test).
     fn temp_endpoint(tag: &str) -> (Endpoint, PathBuf) {
         let dir = std::env::temp_dir().join(format!("bsched_{tag}_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).expect("создать временную директорию");
+        fs::create_dir_all(&dir).expect("create temporary directory");
         (
             Endpoint::Local { path: dir.display().to_string() },
             dir,
@@ -670,7 +698,7 @@ mod tests {
 
         let task = Task {
             id: uuid::Uuid::new_v4(),
-            name: "тест".to_string(),
+            name: "test".to_string(),
             source: src,
             destination: dst,
             algorithm: SyncAlgorithm::ReplaceAll,
@@ -686,24 +714,24 @@ mod tests {
         let cancel = AtomicBool::new(false);
         run_sync(&task, &cancel, |p| match p {
             Progress::Step { done, total, copied } => {
-                assert!(done <= total, "done не может превышать total");
-                assert_eq!(total, 3, "в источнике три файла");
+                assert!(done <= total, "done cannot exceed total");
+                assert_eq!(total, 3, "the source has three files");
                 assert!(copied <= done);
                 steps += 1;
                 copied_total = copied;
             }
             Progress::Done(Ok(stats)) => assert_eq!(stats.files_copied, 3),
-            Progress::Done(Err(e)) => panic!("ошибка синхронизации: {e}"),
+            Progress::Done(Err(e)) => panic!("sync error: {e}"),
             Progress::Info(_) => {}
         });
-        assert_eq!(steps, 3, "по шагу на каждый файл");
+        assert_eq!(steps, 3, "one step per file");
         assert_eq!(copied_total, 3);
         assert_eq!(
             fs::read(dst_dir.join("sub").join("b.bin")).unwrap(),
             b"bbbb".as_slice()
         );
 
-        // Без прогресс-бара шагов нет, но копирование работает как раньше.
+        // Without the progress bar there are no steps, but copying still works.
         let mut task_off = task.clone();
         task_off.show_progress_bar = false;
         fs::remove_dir_all(&dst_dir).unwrap();
@@ -730,7 +758,7 @@ mod tests {
 
         let task = Task {
             id: uuid::Uuid::new_v4(),
-            name: "стоп".to_string(),
+            name: "stop".to_string(),
             source: src,
             destination: dst,
             algorithm: SyncAlgorithm::ReplaceAll,
@@ -741,7 +769,7 @@ mod tests {
             last_summary: None,
         };
 
-        // Флаг выставлен заранее — движок должен остановиться до первого файла.
+        // The flag is set upfront — the engine must stop before the first file.
         let cancel = AtomicBool::new(true);
         let mut result: Option<Result<SyncStats, String>> = None;
         run_sync(&task, &cancel, |p| {
@@ -752,10 +780,13 @@ mod tests {
 
         match result {
             Some(Err(msg)) => assert_eq!(msg, STOP_MESSAGE),
-            Some(Ok(stats)) => panic!("задание должно остановиться, а не скопировать {} файлов", stats.files_copied),
-            None => panic!("не получено итоговое событие Done"),
+            Some(Ok(stats)) => panic!(
+                "the task should have stopped instead of copying {} files",
+                stats.files_copied
+            ),
+            None => panic!("no final Done event received"),
         }
-        assert!(!dst_dir.join("f0.txt").exists(), "после остановки файлы копироваться не должны");
+        assert!(!dst_dir.join("f0.txt").exists(), "no file may be copied after a stop");
 
         let _ = fs::remove_dir_all(&src_dir);
         let _ = fs::remove_dir_all(&dst_dir);
