@@ -15,6 +15,8 @@ Windows GUI приложение на Rust для создания и запус
 > **Готовый билд** — на сайте проекта: <https://bs.osipyan.ru/>. Там же
 > установщик `BackupScheduler-0.4.0-setup.exe` и portable-архив
 > `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11, x64).
+> Исходники, история изменений и задачи:
+> <https://github.com/zxspectrum128k/backup-scheduler>.
 
 ## Возможности
 
