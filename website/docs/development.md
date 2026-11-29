@@ -112,9 +112,10 @@ the header. The markup marks strings with attributes: `data-i18n` (text),
 inserts are single ones, otherwise the link check would not see them.
 
 Documentation is English: `README.md` and `Docs\*.md` are its source, and the
-generated `docs.md` / `docs\` are English too. Only `EULA.txt` stays Russian
-(the legal text is written in Russian), so the English page labels that one link
-with “(Russian)”.
+generated `docs.md` / `docs\` are English too. `EULA.txt` is English as well, so
+no link on the page needs a language hint (the tag-parity check in
+`build-site.ps1` still tolerates a `<span class="rus">…</span>` marker should one
+ever be needed).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File website\build-site.ps1
@@ -629,8 +630,9 @@ directory.
 - Code comments are in English (their reader is the person editing the code);
   interface strings go only through the `src\lang.rs` catalog (the canonical `RU`,
   the translation `EN`), and documentation in `*.md` is English too — see the
-  “Languages in the repository” section of `AGENTS.md`. The user-facing text of the
-  installer and `EULA.txt` remains Russian.
+  “Languages in the repository” section of `AGENTS.md`. The user-facing text of
+  the installer remains Russian; `EULA.txt`, which that installer shows, has been
+  English since 0.4.1.
 - `snake_case` functions, `PascalCase` types; public items carry `///`.
 - Engine errors are human-readable `String`s with the operation's context.
 - egui 0.29 has no `TabPanel` (it moved to `egui_dock`) — the tabs are assembled

@@ -111,9 +111,6 @@ pre code { background: none; padding: 0; }
   background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent);
   border-radius: 8px; padding: 14px 18px; font-size: 15px;
 }
-.rus {
-  font-size: 13px; color: var(--muted); font-style: italic; white-space: nowrap;
-}
 footer { padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
 footer a { color: var(--accent); }
 </style>
@@ -134,7 +131,7 @@ footer a { color: var(--accent); }
          key: the script fills it in and unhides the button. Without JavaScript the
          control stays hidden, so nobody sees a button that cannot work. -->
     <button class="lang" id="lang-switch" type="button" hidden></button>
-    <span class="ver" data-i18n="nav.version">version 0.4.0</span>
+    <span class="ver" data-i18n="nav.version">version 0.4.1</span>
   </div>
 </header>
 
@@ -147,9 +144,9 @@ footer a { color: var(--accent); }
       Free, no sign-up and no clouds.
     </p>
     <div class="buttons">
-      <a class="btn dl" href="download/BackupScheduler-0.4.0-setup.exe"
+      <a class="btn dl" href="download/BackupScheduler-0.4.1-setup.exe"
          download data-i18n="btn.setup">Download the installer</a>
-      <a class="btn ghost dl" href="download/BackupScheduler-0.4.0-portable-x64.zip"
+      <a class="btn ghost dl" href="download/BackupScheduler-0.4.1-portable-x64.zip"
          download data-i18n="btn.portable">Portable ZIP</a>
     </div>
     <p class="note" data-i18n-html="hero.note">
@@ -264,7 +261,7 @@ footer a { color: var(--accent); }
   <section id="install">
     <h2 data-i18n="install.title">Installation and first steps</h2>
     <ol>
-      <li data-i18n-html="install.step1">Download and run <code>BackupScheduler-0.4.0-setup.exe</code>
+      <li data-i18n-html="install.step1">Download and run <code>BackupScheduler-0.4.1-setup.exe</code>
       — choose the “for all users” (Program Files) or “only for me”
       (%LOCALAPPDATA%\Programs) mode.</li>
       <li data-i18n-html="install.step2">On the agreement page accept the terms and finish the
@@ -300,7 +297,7 @@ footer a { color: var(--accent); }
         before the first run and keep a spare copy of important data.
       </p>
       <p data-i18n-html="license.links">
-        Full text: <a href="EULA.txt">end-user agreement (EULA)</a> <span class="rus">(Russian)</span> ·
+        Full text: <a href="EULA.txt">end-user agreement (EULA)</a> ·
         <a href="LICENSE">MIT License</a>
       </p>
     </div>
@@ -323,7 +320,7 @@ footer a { color: var(--accent); }
 
 <footer>
   <p data-i18n-html="footer.about">
-    Backup Scheduler 0.4.0 · by Arthur Osipyan
+    Backup Scheduler 0.4.1 · by Arthur Osipyan
     (<a href="mailto:arthur@osipyan.ru">arthur@osipyan.ru</a>) ·
     MIT license · the program is free and provided “as is”.
   </p>
@@ -360,7 +357,7 @@ footer a { color: var(--accent); }
   "nav.screenshots": "Скриншоты",
   "nav.install": "Установка",
   "nav.license": "Лицензия",
-  "nav.version": "версия 0.4.0",
+  "nav.version": "версия 0.4.1",
   "hero.title": "Резервное копирование папок — просто и по расписанию",
   "hero.lead": "Backup Scheduler копирует директории на локальный диск, FTP- или Samba-сервер. Три алгоритма синхронизации, автоматический запуск по расписанию, работа из системного трея. Бесплатно, без регистрации и без облаков.",
   "btn.setup": "Скачать установщик",
@@ -417,7 +414,7 @@ footer a { color: var(--accent); }
   "shots.zoom": "увеличить",
   "shots.language": "Скриншоты сделаны в русском интерфейсе: язык переключается в самом приложении, в шапке окна.",
   "install.title": "Установка и первые шаги",
-  "install.step1": "Скачайте и запустите <code>BackupScheduler-0.4.0-setup.exe</code> — выберите режим «для всех пользователей» (Program Files) или «только для меня» (%LOCALAPPDATA%\\Programs).",
+  "install.step1": "Скачайте и запустите <code>BackupScheduler-0.4.1-setup.exe</code> — выберите режим «для всех пользователей» (Program Files) или «только для меня» (%LOCALAPPDATA%\\Programs).",
   "install.step2": "На странице соглашения примите условия и завершите установку.",
   "install.step3": "«➕ Добавить задание»: укажите источник, назначение и алгоритм.",
   "install.step4": "Проверьте задание пробным прогоном кнопкой «▶ Запустить» — и только потом включайте расписание.",
@@ -429,7 +426,7 @@ footer a { color: var(--accent); }
   "license.links": "Полный текст: <a href='EULA.txt'>пользовательское соглашение (EULA)</a> · <a href='LICENSE'>MIT License</a>",
   "agents.title": "AI-ассистентам и инструментам",
   "agents.text": "Для машинного чтения доступны: <a href='llms.txt'><code>llms.txt</code></a> — индекс проекта и ссылок, <a href='docs.md'><code>docs.md</code></a> — полная документация одним файлом (установка, задания, алгоритмы, расписание, устранение неполадок), и по темам: <a href='docs/user-guide.md'>руководство пользователя</a>, <a href='docs/architecture.md'>архитектура</a>, <a href='docs/sync-algorithms.md'>алгоритмы</a>, <a href='docs/development.md'>разработка</a>.",
-  "footer.about": "Backup Scheduler 0.4.0 · автор — Артур Осипян (<a href='mailto:arthur@osipyan.ru'>arthur@osipyan.ru</a>) · лицензия MIT · приложение бесплатное и предоставляется «как есть».",
+  "footer.about": "Backup Scheduler 0.4.1 · автор — Артур Осипян (<a href='mailto:arthur@osipyan.ru'>arthur@osipyan.ru</a>) · лицензия MIT · приложение бесплатное и предоставляется «как есть».",
   "footer.local": "Программа работает локально и соединяется только с серверами, которые вы указали в заданиях. Телеметрия отсутствует.",
   "footer.code": "Исходный код, задачи и правки: <a href='https://github.com/zxspectrum128k/backup-scheduler' target='_blank' rel='noopener noreferrer'>github.com/zxspectrum128k/backup-scheduler</a>.",
   "lightbox.aria": "Скриншот крупнее",

@@ -21,11 +21,11 @@ AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher="Arthur Osipyan"
 AppPublisherURL=mailto:arthur@osipyan.ru
-; Страница «Лицензионное соглашение»: русский текст «как есть» + бесплатно +
-; снятие ответственности за сохранность данных (файл EULA.txt, раздел 6
-; содержит полный текст MIT, поэтому отдельный LICENSE на этой странице не
-; нужен). ВАЖНО: EULA.txt должен оставаться UTF-8 с BOM, иначе кириллица на
-; странице установщика исказится.
+; The "License Agreement" wizard page: the end-user agreement (EULA.txt) — free
+; of charge, "as is", no liability for data safety. Section 6 of the file holds
+; the full MIT text, so a separate LICENSE is not shown here. IMPORTANT:
+; EULA.txt must stay UTF-8 with BOM — without it Inno Setup reads the page as
+; ANSI and mangles the non-ASCII punctuation.
 LicenseFile=..\EULA.txt
 DefaultGroupName={#MyAppName}
 DefaultDirName={autopf}\BackupScheduler

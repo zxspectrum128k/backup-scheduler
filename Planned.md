@@ -46,9 +46,9 @@ The list of planned improvements. Mark completed ones with `[x]`.
       arthur@osipyan.ru), the mention of the AI assistant as co-author (since
       v0.3 — the Qwen 3.8 Flash Next model), the license and the path to
       `tasks.json`. `.iss` gained `AppPublisher`, `AppPublisherURL` (mailto) and
-      a license page (since v0.3 — `LicenseFile=..\EULA.txt`, a Russian text with
-      the embedded MIT). This installer version does not support the `AboutUrl`
-      directive.
+      a license page (since v0.3 — `LicenseFile=..\EULA.txt`, a Russian text at the
+      time, English since 0.4.1, with the embedded MIT). This installer version does
+      not support the `AboutUrl` directive.
 
 ## Plans for v0.3
 
@@ -109,7 +109,8 @@ The list of planned improvements. Mark completed ones with `[x]`.
       outcome are saved; the column shows the day, the month and the time.
 
 - [x] **An end-user agreement (EULA) in Russian: "as is", free of charge, the
-      author is not responsible for data safety**
+      author is not responsible for data safety** (the file itself has been English
+      since 0.4.1 — see item 5 of the v0.5 plan)
       At the time the legal part was only `LICENSE` (MIT, English text): it
       already has "AS IS" and a disclaimer, but a user of a Russian installer saw
       an English license page, while the README ("## License") and the "About"
@@ -150,7 +151,8 @@ The list of planned improvements. Mark completed ones with `[x]`.
       5) state the date/version of the agreement inside the file so it can be
          updated.
       Check: rebuild the installer (`installer\build.ps1`) and read the license
-      page in the wizard — the Russian text is readable, MIT is present; verify
+      page in the wizard — the text is readable (it was Russian until 0.4.1, when
+      `EULA.txt` became English), MIT is present; verify
       that the quiet installation still works. Note: the text is an "as is"
       template, the author should read the final wording personally (this is not
       legal advice).
@@ -491,7 +493,8 @@ The list of planned improvements. Mark completed ones with `[x]`.
       everything was Russian: the interface, `Docs\`, `README.md`, the site,
       `EULA.txt` and the commit history.
       The order: item 1 — immediately (an agreement, no code), items 3–4 — one task
-      (the i18n core), item 5 — after `EULA.en.txt` appears, item 2 — the largest
+      (the i18n core), item 5 — after `EULA.txt` became English (done with 0.4.1),
+      item 2 — the largest
       amount of work, realistically split into several commits.
       **Progress.** Item 1 — done (the "Commits" section of `AGENTS.md`).
       Item 2 — done, and differently from the proposal below: instead of keeping
@@ -500,9 +503,11 @@ The list of planned improvements. Mark completed ones with `[x]`.
       `Planned.md`, `website\llms.txt`, `website\download\README.md`), so
       `build-site.ps1` generates one English `docs.md` + `docs\` and needs no second
       branch; the site page is a single `index.html` with English markup plus the
-      inline Russian `i18n-ru` catalog and an RU/EN switch. What stays Russian on
-      purpose: `EULA.txt` (a legal text) and the installer, whose `[Languages]`
-      section still has one Russian entry (item 5). The `*.ps1` scripts also keep
+      inline Russian `i18n-ru` catalog and an RU/EN switch. `EULA.txt` (the legal
+      text) was translated in place with 0.4.1, so the only thing left Russian on
+      purpose is the installer, whose `[Languages]` section still has one Russian
+      entry (item 5) — which is why the Russian wizard shows an English license page.
+      The `*.ps1` scripts also keep
       Russian comments and operator output — translating them is a separate task, new
       comments in them are written in English.
       Item 4 — done: `src\lang.rs` (`Lang`, `RU`/`EN`, `t`/`tf`, `system_lang`,
@@ -609,18 +614,22 @@ The list of planned improvements. Mark completed ones with `[x]`.
          ship with Inno) and keep the first entry as the default. What to translate in
          the script besides the `.isl`: the `Description` of the `autostart` task and
          the uninstaller `MsgBox` — through `[CustomMessages]` with `ru.`/`en.`
-         prefixes and `{cm:…}` / `CustomMessage('…')` (it compiles, verified); next to
-         `EULA.txt` add `EULA.en.txt` and point the second `[Languages]` entry at it.
-         Both agreement files must stay UTF-8 **with BOM**, and
-         `website\build-site.ps1` must copy both copies into `website\`. For quiet runs
+         prefixes and `{cm:…}` / `CustomMessage('…')` (it compiles, verified). The
+         agreement page needs no new translation: `EULA.txt` has been English since
+         0.4.1, so the `en` entry points at it as it stands, while `ru` wants its own
+         `LicenseFile=EULA.ru.txt` — the Russian original is in the git history (the
+         file as it was before that translation), and reviving it is the author's
+         call. Any agreement file must stay UTF-8 **with BOM**, and
+         `website\build-site.ps1` must copy into `website\` every copy the page links
+         to. For quiet runs
          (the check commands in `AGENTS.md` and `Docs\development.md`) set the language
          with the Inno switch (`/LANG=<name>`, verify the exact spelling in "Using
          Setup's Command Line"), otherwise `/VERYSILENT` takes the language from the OS
          detection. Do not change `AppId`, the artifact names or the portable-ZIP
          contents.
-      Translating `EULA.en.txt` is a legal text: coordinate it with the "Legal review
-      of `EULA.txt`" item below; the canonical text remains Russian, English is a
-      translation.
+      The agreement is a legal text: coordinate any change with the "Legal review of
+      `EULA.txt`" item below. Since 0.4.1 the canonical text is English (the Russian
+      one lives in the git history), so a Russian page would be the translation.
 
 ## Other (outside Planned.md)
 

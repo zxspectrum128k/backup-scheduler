@@ -10,18 +10,18 @@ free of charge and “as is”.
 All links below are relative, from the site root: this file sits in the same
 directory as `index.html`, `docs.md` and `download\`. The domain is not baked
 into the text, so the index stays correct when the site moves to any host
-(file versions: 0.4.0).
+(file versions: 0.4.1).
 
 ## Official resources
 
 - [Home page](index.html): description, screenshots, download buttons. The page
   is bilingual: the markup is English, the Russian text is switched on by the
   button in the header or by the link `index.html?lang=ru`
-- [Download the installer](download/BackupScheduler-0.4.0-setup.exe): an Inno Setup installer, Windows x64
-- [Download the portable ZIP](download/BackupScheduler-0.4.0-portable-x64.zip): no installation
+- [Download the installer](download/BackupScheduler-0.4.1-setup.exe): an Inno Setup installer, Windows x64
+- [Download the portable ZIP](download/BackupScheduler-0.4.1-portable-x64.zip): no installation
 - [Full documentation (Markdown)](docs.md): installation, jobs, algorithms, schedule, data storage, troubleshooting
 - [Documentation by topic](docs/user-guide.md): the user guide, architecture, algorithms, development
-- [End-user agreement EULA (Russian)](EULA.txt): “as is”, free of charge, no liability for data safety
+- [End-user agreement EULA](EULA.txt): “as is”, free of charge, no liability for data safety
 - [MIT License](LICENSE): the license text
 
 ## Key facts

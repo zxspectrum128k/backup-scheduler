@@ -4,8 +4,8 @@ A Windows GUI application written in Rust for creating and running directory
 backup jobs.
 
 > **Ready-to-run build** — on the project site: <https://bs.osipyan.ru/>.
-> There you also find the installer `BackupScheduler-0.4.0-setup.exe` and the
-> portable archive `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11,
+> There you also find the installer `BackupScheduler-0.4.1-setup.exe` and the
+> portable archive `BackupScheduler-0.4.1-portable-x64.zip` (Windows 10/11,
 > x64). Source code, changelog and open tasks:
 > <https://github.com/zxspectrum128k/backup-scheduler>.
 
@@ -155,7 +155,7 @@ location of the job and run files can be overridden with the
 | [Docs/user-guide.md](Docs/user-guide.md) | User guide |
 | [Docs/sync-algorithms.md](Docs/sync-algorithms.md) | Semantics of the sync algorithms |
 | [Docs/development.md](Docs/development.md) | Development, tests, conventions |
-| [EULA.txt](EULA.txt) | End-user license agreement (Russian), includes the MIT text |
+| [EULA.txt](EULA.txt) | End-user license agreement, includes the MIT text |
 | [website/index.html](website/index.html) | Project page (English with a switch to Russian): downloads, clickable screenshots |
 | [website/llms.txt](website/llms.txt) | Index for AI assistants |
 | [website/docs.md](website/docs.md) | Full documentation in one file (built by `website\build-site.ps1`) |
@@ -175,7 +175,7 @@ location of the job and run files can be overridden with the
 MIT (see [LICENSE](LICENSE)). The application is distributed **free of charge**
 and provided **“as is”**, with no warranty of any kind; the author is not
 liable for loss, corruption or unavailability of data. Details are in the
-[end-user license agreement EULA.txt](EULA.txt) (in Russian; it includes the
+[end-user license agreement EULA.txt](EULA.txt) (it includes the
 full MIT text). The installer shows it on the license page, a copy of the file
 is placed in the program folder, and a short notice is in the “About” window.
 

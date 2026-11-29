@@ -63,7 +63,7 @@ website/       — index.html (the page: English markup + the Russian
                  docs/ and copies of EULA.txt/LICENSE (all of that is built
                  by website\build-site.ps1), media/ (screenshots), download/
                  (release binaries, in .gitignore)
-EULA.txt       — the end-user agreement in Russian (UTF-8 with BOM, section
+EULA.txt       — the end-user agreement in English (UTF-8 with BOM, section
                  6 holds the full MIT text); shown in the setup wizard
 LICENSE        — MIT
 Planned.md     — the development plan
@@ -95,15 +95,17 @@ Planned.md     — the development plan
   codes. The `Task::last_summary` label is stored as is — in the language of the
   run that wrote it.
 - **Languages in the repository**: all `*.md` documentation (`README.md`,
-  `Docs/`, `Planned.md`, this file) is English, and so are code comments and
-  commit messages — their reader is the person maintaining the code. Interface
-  strings go only through `lang.rs` (the Russian canonical table plus the
-  English translation). What stays Russian because a user reads it there:
-  `EULA.txt` (the legal text) and the installer, whose `[Languages]` section
-  currently has a single Russian entry. The `*.ps1` scripts (`installer`,
-  `website`, `deploy`) still carry Russian comments and operator output:
-  translating them is a separate task, while new comments in them are written in
-  English like the rest of the code.
+  `Docs/`, `Planned.md`, this file) and `EULA.txt` (the legal text the setup
+  wizard shows) are English, and so are code comments and commit messages —
+  their reader is either the person maintaining the code or the user of the
+  published text. Interface strings go only through `lang.rs` (the Russian
+  canonical table plus the English translation). What stays Russian because a
+  user reads it there: the installer, whose `[Languages]` section still has a
+  single Russian entry — until it grows an `en` entry, the Russian wizard shows
+  an English license page. The `*.ps1` scripts (`installer`, `website`,
+  `deploy`) still carry Russian comments and operator output: translating them
+  is a separate task, while new comments in them are written in English like the
+  rest of the code.
 - **Comments in the code** are in English (their reader is the person editing
   the code), and user-facing strings are only `lang.rs` keys. The exception is
   `STOP_MESSAGE` (`sync.rs`): it is a service sentinel compared by `app.rs` and
@@ -125,9 +127,10 @@ Planned.md     — the development plan
   switches to (that is not a translation string). Do not create a second copy of
   the page (`index.ru.html` etc.): the markup, the links and the download buttons
   must live in one place. `website\build-site.ps1` watches the key coverage — the
-  site counterpart of the `en_table_covers_all_ru_keys` test. Documentation is
-  English; `EULA.txt` is the only Russian file the page links to, so only that
-  link carries the "(Russian)" hint.
+  site counterpart of the `en_table_covers_all_ru_keys` test. Everything the page
+  links to is English (`EULA.txt` included since 0.4.1), so no link carries a
+  language hint; the tag-parity check still tolerates a
+  `<span class="rus">…</span>` marker should one be needed again.
 - **Relative paths** inside a file tree always use `/`; for the Windows FS
   `Path::join` does the conversion.
 - **User data**: `tasks.json` lives in `%APPDATA%\BackupScheduler`
@@ -392,7 +395,9 @@ shown in quiet mode).
 - Do not change `AppId` in `installer\backup_scheduler.iss` and do not move the
   `.iss` from UTF-8 with BOM to another encoding — that breaks updating existing
   installations and the Cyrillic in the installer UI. For the same reason
-  `EULA.txt` (it is the `LicenseFile`) must stay UTF-8 **with BOM**.
+  `EULA.txt` (it is the `LicenseFile`) must stay UTF-8 **with BOM**: without it
+  Inno Setup reads the license page as ANSI (the text itself has been English
+  since 0.4.1).
 - Do not rewrite sync.rs to async unless it is really necessary.
 - Do not edit `website\docs.md`, `website\docs\` and the copies of
   `website\EULA.txt` / `website\LICENSE` by hand — `website\build-site.ps1`
@@ -411,6 +416,6 @@ shown in quiet mode).
 - Do not delete artifacts of old versions on the server without an explicit
   instruction: external reviews may link to them (only `-PruneOld` removes them).
 - Do not copy the license text into several places: the canonical texts are
-  `LICENSE` (MIT) and `EULA.txt` (Russian, with MIT in section 6); the README,
-  the site and the "About" window carry only short retellings with links, and the
-  copies in `website\` are created by the script.
+  `LICENSE` (MIT) and `EULA.txt` (English since 0.4.1, with MIT in section 6); the
+  README, the site and the "About" window carry only short retellings with links,
+  and the copies in `website\` are created by the script.

@@ -1,4 +1,4 @@
-# Backup Scheduler 0.4.0 — full documentation
+# Backup Scheduler 0.4.1 — full documentation
 
 > This file is built by `website\build-site.ps1` from `README.md` and
 > `Docs\user-guide.md`. Do not edit it by hand — fix the sources and run
@@ -13,8 +13,8 @@ A Windows GUI application written in Rust for creating and running directory
 backup jobs.
 
 > **Ready-to-run build** — on the project site: <https://bs.osipyan.ru/>.
-> There you also find the installer `BackupScheduler-0.4.0-setup.exe` and the
-> portable archive `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11,
+> There you also find the installer `BackupScheduler-0.4.1-setup.exe` and the
+> portable archive `BackupScheduler-0.4.1-portable-x64.zip` (Windows 10/11,
 > x64). Source code, changelog and open tasks:
 > <https://github.com/zxspectrum128k/backup-scheduler>.
 
@@ -164,7 +164,7 @@ location of the job and run files can be overridden with the
 | [Docs/user-guide.md](docs/user-guide.md) | User guide |
 | [Docs/sync-algorithms.md](docs/sync-algorithms.md) | Semantics of the sync algorithms |
 | [Docs/development.md](docs/development.md) | Development, tests, conventions |
-| [EULA.txt](EULA.txt) | End-user license agreement (Russian), includes the MIT text |
+| [EULA.txt](EULA.txt) | End-user license agreement, includes the MIT text |
 | [website/index.html](index.html) | Project page (English with a switch to Russian): downloads, clickable screenshots |
 | [website/llms.txt](llms.txt) | Index for AI assistants |
 | [website/docs.md](docs.md) | Full documentation in one file (built by `website\build-site.ps1`) |
@@ -184,7 +184,7 @@ location of the job and run files can be overridden with the
 MIT (see [LICENSE](LICENSE)). The application is distributed **free of charge**
 and provided **“as is”**, with no warranty of any kind; the author is not
 liable for loss, corruption or unavailability of data. Details are in the
-[end-user license agreement EULA.txt](EULA.txt) (in Russian; it includes the
+[end-user license agreement EULA.txt](EULA.txt) (it includes the
 full MIT text). The installer shows it on the license page, a copy of the file
 is placed in the program folder, and a short notice is in the “About” window.
 
@@ -393,9 +393,9 @@ a “Copy author's e-mail” button.
 ### License and end-user agreement
 
 The program is distributed free of charge under the MIT license and provided
-“as is”, with no warranty of any kind. The full agreement text (in Russian) is
-in `EULA.txt` (the same file is shown on the installer page and stays in the
-program folder). The short version:
+“as is”, with no warranty of any kind. The full agreement text is in `EULA.txt`
+(the same file is shown on the installer page and stays in the program folder).
+The short version:
 
 - the “Clean and copy” algorithm **deletes** the contents of the destination;
 - the schedule can start jobs **without your involvement**;
@@ -526,7 +526,7 @@ loss, corruption or unavailability of data caused by using the program.
 Note that the "Clean and copy" algorithm deletes the contents of the
 destination, and the schedule starts jobs without your participation.
 
-- Full agreement text (Russian): [EULA.txt](EULA.txt)
+- Full agreement text: [EULA.txt](EULA.txt)
 - The MIT license text: [LICENSE](LICENSE)
 - Contact: arthur@osipyan.ru
 

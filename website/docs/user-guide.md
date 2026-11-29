@@ -196,9 +196,9 @@ a “Copy author's e-mail” button.
 ## License and end-user agreement
 
 The program is distributed free of charge under the MIT license and provided
-“as is”, with no warranty of any kind. The full agreement text (in Russian) is
-in `EULA.txt` (the same file is shown on the installer page and stays in the
-program folder). The short version:
+“as is”, with no warranty of any kind. The full agreement text is in `EULA.txt`
+(the same file is shown on the installer page and stays in the program folder).
+The short version:
 
 - the “Clean and copy” algorithm **deletes** the contents of the destination;
 - the schedule can start jobs **without your involvement**;

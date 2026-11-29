@@ -1,97 +1,100 @@
-﻿ПОЛЬЗОВАТЕЛЬСКОЕ СОГЛАШЕНИЕ
-Backup Scheduler, версия 0.4.0
-Дата редакции: 28.11.2026
+﻿END-USER AGREEMENT
+Backup Scheduler, version 0.4.1
+Revision date: 29.11.2026
 
-1. ОБЩИЕ УСЛОВИЯ
+1. GENERAL TERMS
 
-1.1. Backup Scheduler (далее — «Программа») — приложение для резервного
-     копирования директорий в Microsoft Windows, автор — Артур Осипян
+1.1. Backup Scheduler (hereinafter, the "Program") is an application for
+     backing up directories on Microsoft Windows, written by Arthur Osipyan
      (arthur@osipyan.ru).
 
-1.2. Программа распространяется бесплатно, без взимания какой-либо платы,
-     в исходных и готовых сборках, под лицензией MIT (её текст приведён
-     в разделе 6 и в файле LICENSE репозитория).
+1.2. The Program is distributed free of charge, with no payment of any kind,
+     in source form and in ready-made builds, under the MIT license (its text
+     is given in section 6 and in the LICENSE file of the repository).
 
-1.3. Устанавливая или используя Программу, вы принимаете условия этого
-     соглашения. Если вы с ними не согласны — не используйте Программу.
+1.3. By installing or using the Program you accept the terms of this
+     agreement. If you do not agree with them — do not use the Program.
 
-2. ПРЕДОСТАВЛЕНИЕ «КАК ЕСТЬ»
+2. PROVIDED "AS IS"
 
-2.1. Программа предоставляется «КАК ЕСТЬ» (AS IS), без каких-либо гарантий,
-     явных или подразумеваемых, включая гарантии пригодности для определённой
-     цели, коммерческой ценности, корректности результатов работы,
-     совместимости с вашим оборудованием и программным окружением, а также
-     гарантии пригодности для резервного копирования данных.
+2.1. The Program is provided "AS IS", without any warranties of any kind,
+     express or implied, including warranties of fitness for a particular
+     purpose, merchantability, correctness of the results, compatibility with
+     your hardware and software environment, and fitness for backing up data.
 
-2.2. Автор не гарантирует, что Программа будет работать непрерывно, без ошибок
-     и без перерывов; что данные будут скопированы полностью; что Программа
-     совместима с любым FTP- или Samba-сервером; что версия программы не будет
-     изменена или снята с распространения.
+2.2. The author does not warrant that the Program will run continuously,
+     without errors or interruptions; that your data will be copied in full;
+     that the Program is compatible with any FTP or Samba server; or that a
+     version of the Program will not be changed or withdrawn from
+     distribution.
 
-3. ОТВЕТСТВЕННОСТЬ ЗА ДАННЫЕ
+3. RESPONSIBILITY FOR DATA
 
-3.1. Программа читает файлы источника и создаёт, перезаписывает, переименовывает
-     и удаляет файлы в назначении. Объём изменений зависит от выбранных вами
-     настроек задания.
+3.1. The Program reads the files of the source and creates, overwrites,
+     renames and deletes files in the destination. The scope of the changes
+     depends on the job settings you choose.
 
-3.2. Автор НЕ НЕСЁТ ОТВЕТСТВЕННОСТИ за утрату, порчу, искажение,
-     недоступность или удаление любых данных пользователя — ваших или третьих
-     лиц, — возникшие в связи с использованием Программы или невозможностью её
-     использования, в том числе, если не ограничиваясь:
+3.2. The author IS NOT LIABLE for the loss, corruption, distortion,
+     unavailability or deletion of any data of yours or of third parties
+     arising in connection with using the Program or the inability to use it,
+     including but not limited to:
 
-     - из-за ошибочно указанных источника и назначения (в том числе чужой
-       директории, доступ к которой открыт по FTP или Samba);
-     - из-за алгоритма «Очистить и скопировать», который удаляет всё
-       содержимое назначения перед копированием;
-     - из-за прерванного соединения, отключения питания, завершения работы
-       компьютера во время прогона;
-     - из-за ошибок планировщика: задание по расписанию может быть запущено
-       без вашего участия, а пропущенные запуски — выполнены позже
-       (в зависимости от настроек расписания);
-     - из-за нехватки места, прав доступа или сетевой недоступности;
-     - из-за повреждения самого файла заданий или каталога пользователя.
+     - source and destination specified by mistake (including someone else's
+       directory that is accessible over FTP or Samba);
+     - the "Clean and copy" algorithm, which deletes the entire contents of
+       the destination before copying;
+     - a connection dropped, a power failure or the computer shutting down
+       during a run;
+     - scheduler behavior: a scheduled job may start without your
+       involvement, and missed runs may be executed later (depending on the
+       schedule settings);
+     - lack of free space, lack of access rights or a network that is
+       unavailable;
+     - damage to the job file itself or to the user directory.
 
-3.3. Ограничение в пункте 3.2 действует в максимально объёме, допустимом
-     применимым законодательством.
+3.3. The limitation in clause 3.2 applies to the maximum extent permitted by
+     the applicable law.
 
-3.4. Вы самостоятельно и полностью отвечаете за:
+3.4. You are solely and fully responsible for:
 
-     - выбор источника и назначения, а также за то, что у вас есть право
-       читать источник и изменять назначение;
-     - проверку задания перед первым запуском (рекомендуется сначала
-       выполнить пробный прогон на небольшом наборе файлов);
-     - наличие резервных копий данных, которые для вас важны: Программа
-       является инструментом копирования, а не страховкой от всех случаев;
-     - соблюдение законодательства и прав третьих лиц при копировании файлов.
+     - choosing the source and the destination, and for having the right to
+       read the source and to modify the destination;
+     - checking the job before the first run (a trial run on a small set of
+       files is recommended first);
+     - keeping backup copies of the data you care about: the Program is a
+       copying tool, not insurance against every case;
+     - complying with the law and with the rights of third parties when
+       copying files.
 
-4. ЧТО ПРОГРАММА ДЕЛАЕТ С ВАШИМИ ДАННЫМИ И СИСТЕМОЙ
+4. WHAT THE PROGRAM DOES WITH YOUR DATA AND YOUR SYSTEM
 
-4.1. Программа работает локально на вашем компьютере: соединения устанавливаются
-     только с серверами, которые вы указали в настройках задания (FTP, Samba).
-     Телеметрия, статистика использования и «домашние серверы» автора
-     отсутствуют: никаких данных, кроме служебных команд протокола копирования,
-     третьим лицам не передаётся.
+4.1. The Program runs locally on your computer: connections are made only to
+     the servers you specified in the job settings (FTP, Samba). There is no
+     telemetry, no usage statistics and no "home servers" of the author: no
+     data other than the service commands of the copying protocol is
+     transmitted to anyone.
 
-4.2. Задания и настройки хранятся в вашем профиле:
-     %APPDATA%\BackupScheduler\tasks.json. Логин и пароль FTP хранятся в этом
-     файле в открытом виде — обеспечьте защиту своей учётной записи Windows.
+4.2. Jobs and settings are stored in your user profile, in the file
+     %APPDATA%\BackupScheduler\tasks.json. The FTP login and password are kept
+     in this file in plain text — please protect your Windows account
+     accordingly.
 
-4.3. Для функции «Автозагрузка при входе в Windows» Программа записывает одно
-     значение в раздел HKCU\Software\Microsoft\Windows\CurrentVersion\Run
-     текущего пользователя; для доступа к Samba-ресурсу может использовать
-     команду net use. Другие изменения системы не выполняются.
+4.3. For the "Start with Windows" feature the Program writes a single value to
+     the HKCU\Software\Microsoft\Windows\CurrentVersion\Run key of the current
+     user; to access a Samba share it may use the net use command. No other
+     changes to the system are made.
 
-5. РАСПРОСТРАНЕНИЕ
+5. DISTRIBUTION
 
-5.1. Автор распространяет Программу бесплатно и не получает дохода от её
-     использования.
+5.1. The author distributes the Program free of charge and receives no income
+     from its use.
 
-5.2. Лицензия MIT разрешает вам использовать, копировать, изменять и
-     распространять Программу, в том числе в коммерческих целях, при условии
-     сохранения уведомления об авторстве. Любые предложения о платной продаже
-     оригинальной Программы с автором не согласованы.
+5.2. The MIT license allows you to use, copy, modify and distribute the
+     Program, including for commercial purposes, provided the authorship
+     notice is preserved. No offers to sell the original Program have been
+     agreed with the author.
 
-6. ТЕКСТ ЛИЦЕНЗИИ MIT (MIT License)
+6. THE TEXT OF THE MIT LICENSE (MIT License)
 
 Copyright (c) 2026 Arthur Osipyan
 
@@ -113,9 +116,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-7. КОНТАКТЫ
+7. CONTACTS
 
-Вопросы, сообщения об ошибках и предложения: arthur@osipyan.ru
+Questions, bug reports and suggestions: arthur@osipyan.ru
 
-Этот документ не является юридической консультацией. При необходимости
-проконсультируйтесь с юристом по применимому праву.
+This document is not legal advice. If needed, consult a lawyer qualified in
+the applicable law.
