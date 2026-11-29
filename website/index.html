@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup Scheduler — резервное копирование директорий для Windows</title>
+<meta name="description" content="Backup Scheduler — бесплатное приложение для Windows: задания резервного копирования директорий на локальный диск, FTP или Samba. Три алгоритма синхронизации, расписание, трей.">
+<link rel="alternate" type="text/markdown" href="llms.txt" title="Документация для AI-ассистентов">
+<style>
+:root {
+  --bg: #f6f8fb; --panel: #ffffff; --text: #16202b; --muted: #5b6b7c;
+  --accent: #2b6cc4; --accent-2: #1c4f96; --border: #dde4ec; --code: #eef2f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121821; --panel: #1a222d; --text: #e8eef5; --muted: #9aabbd;
+    --accent: #5a9be8; --accent-2: #7fb5f2; --border: #2a3644; --code: #222c38;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text); line-height: 1.6;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+header {
+  background: var(--panel); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 5;
+}
+.nav, main, footer { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.nav { display: flex; align-items: center; gap: 18px; height: 60px; flex-wrap: wrap; }
+.logo { font-weight: 700; font-size: 19px; color: var(--text); text-decoration: none; }
+.logo span { color: var(--accent); }
+.nav a.link { color: var(--muted); text-decoration: none; font-size: 15px; }
+.nav a.link:hover { color: var(--accent); }
+.ver { margin-left: auto; font-size: 13px; color: var(--muted); }
+.hero { padding: 46px 0 30px; }
+h1 { font-size: 34px; margin: 0 0 12px; }
+.lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0 0 22px; }
+.buttons { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.btn {
+  display: inline-block; padding: 12px 20px; border-radius: 8px; font-size: 16px;
+  text-decoration: none; background: var(--accent); color: #fff; border: 1px solid var(--accent);
+}
+.btn:hover { background: var(--accent-2); }
+.btn.ghost { background: transparent; color: var(--accent); }
+.note { font-size: 14px; color: var(--muted); margin-top: 10px; }
+h2 { font-size: 24px; margin: 38px 0 14px; }
+h3 { font-size: 17px; margin: 22px 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+  padding: 16px 18px;
+}
+.card h3 { margin: 0 0 6px; }
+.card p { margin: 0; font-size: 15px; color: var(--muted); }
+ul { padding-left: 22px; }
+.shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.shot { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+.shot img { width: 100%; height: auto; display: block; border-radius: 6px; }
+.shot figcaption { font-size: 14px; color: var(--muted); padding-top: 8px; }
+.shots-hint { font-size: 14px; color: var(--muted); margin: 0 0 14px; }
+.shot-zoom { position: relative; display: block; cursor: zoom-in; border-radius: 6px; }
+.shot-zoom:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.shot-hint {
+  position: absolute; right: 8px; bottom: 8px; background: rgba(10, 14, 20, .82); color: #fff;
+  font-size: 12px; padding: 3px 9px; border-radius: 999px; opacity: 0; transition: opacity .15s;
+}
+.shot-zoom:hover .shot-hint, .shot-zoom:focus-visible .shot-hint { opacity: 1; }
+/* Лайтбокс: нативный <dialog> (Esc закрывает сам). Без JavaScript ссылки на
+   скриншоты остаются обычными и открывают файл изображения. */
+.lightbox {
+  border: 0; border-radius: 12px; padding: 14px; background: var(--panel); color: var(--text);
+  width: fit-content; max-width: min(96vw, 1900px); max-height: 96vh; margin: auto;
+}
+.lightbox img {
+  display: block; margin: 0 auto; max-width: 100%; max-height: calc(96vh - 96px);
+  border-radius: 8px;
+}
+.lightbox-caption { font-size: 14px; color: var(--muted); margin: 10px 2px 0; }
+.lightbox::backdrop { background: rgba(4, 7, 12, .78); }
+.lightbox-close {
+  position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.lightbox-close:hover { background: var(--code); }
+table { border-collapse: collapse; width: 100%; background: var(--panel); font-size: 15px; }
+th, td { border: 1px solid var(--border); padding: 9px 12px; text-align: left; }
+th { background: var(--code); }
+code { background: var(--code); padding: 2px 6px; border-radius: 4px; font-size: 14px; }
+pre { background: var(--code); padding: 12px 14px; border-radius: 8px; overflow: auto; }
+pre code { background: none; padding: 0; }
+.disclaimer {
+  background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent);
+  border-radius: 8px; padding: 14px 18px; font-size: 15px;
+}
+footer { padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
+footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <a class="logo" href="./">Backup <span>Scheduler</span></a>
+    <a class="link" href="#features">Возможности</a>
+    <a class="link" href="#schedule">Расписание</a>
+    <a class="link" href="#screenshots">Скриншоты</a>
+    <a class="link" href="#install">Установка</a>
+    <a class="link" href="#license">Лицензия</a>
+    <span class="ver">версия 0.3.0</span>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="download">
+    <h1>Резервное копирование папок — просто и по расписанию</h1>
+    <p class="lead">
+      Backup Scheduler копирует директории на локальный диск, FTP- или Samba-сервер.
+      Три алгоритма синхронизации, автоматический запуск по расписанию, работа из
+      системного трея. Бесплатно, без регистрации и без облаков.
+    </p>
+    <div class="buttons">
+      <a class="btn dl" href="download/BackupScheduler-0.3.0-setup.exe"
+         download>Скачать установщик</a>
+      <a class="btn ghost dl" href="download/BackupScheduler-0.3.0-portable-x64.zip"
+         download>Portable ZIP</a>
+    </div>
+    <p class="note">
+      Windows 10 / 11 x64. Установщик — для режима «для всех» или «только для меня»;
+      portable-архив не требует установки. Программа бесплатна и предоставляется
+      «как есть» — <a href="#license">условия</a>.
+    </p>
+  </section>
+
+  <section id="features">
+    <h2>Возможности</h2>
+    <div class="cards">
+      <div class="card">
+        <h3>Три типа подключения</h3>
+        <p>Локальная папка или сетевой диск, FTP (хост, порт, логин и пароль),
+        Samba/SMB через UNC-путь <code>\\host\share\путь</code>.</p>
+      </div>
+      <div class="card">
+        <h3>Три алгоритма</h3>
+        <p>«Очистить и скопировать», «Перезаписать» и «Дополнить с версиями» —
+        старые версии сохраняются с меткой времени.</p>
+      </div>
+      <div class="card">
+        <h3>Расписание</h3>
+        <p>Ежедневно в указанное время, каждые N минут или по выбранным дням
+        недели. Работает и когда окно свёрнуто в трей.</p>
+      </div>
+      <div class="card">
+        <h3>Отмена и прогресс</h3>
+        <p>Кнопка «⏹ Остановить» прерывает прогон между файлами. Прогресс-бар —
+        по желанию, чтобы не замедлять большие директории.</p>
+      </div>
+      <div class="card">
+        <h3>Журнал</h3>
+        <p>Отдельная вкладка Log с полным ходом копирования; колонка
+        «Последний запуск» хранит дату, результат и итог даже после
+        перезапуска программы.</p>
+      </div>
+      <div class="card">
+        <h3>Трей и автозагрузка</h3>
+        <p>Крестик окна прячет программу в трей, задания продолжают выполняться.
+        Автозапуск при входе в Windows — переключателем в шапке окна.</p>
+      </div>
+    </div>
+
+    <h3>Как ведёт себя каждый алгоритм</h3>
+    <table>
+      <tr><th>Алгоритм</th><th>Назначение до</th><th>Одинаковые файлы</th><th>Файлы разного размера</th></tr>
+      <tr><td>1. Очистить и скопировать</td><td>удаляется всё содержимое</td><td>копируются заново</td><td>копируются заново</td></tr>
+      <tr><td>2. Перезаписать</td><td>остаётся</td><td>перезаписываются</td><td>перезаписываются</td></tr>
+      <tr><td>3. Дополнить с версиями</td><td>остаётся</td><td>пропускаются</td><td>старая версия переименовывается, новая копируется</td></tr>
+    </table>
+  </section>
+
+  <section id="schedule">
+    <h2>Настройки расписания</h2>
+    <p>Каждое задание настраивается отдельно — в диалоге задания:</p>
+    <ul>
+      <li><b>Пропущенный запуск</b> (момент прошёл, а компьютер спал или программа
+      была закрыта): пропустить или догнать один раз при запуске.</li>
+      <li><b>Если задание ещё выполняется</b>: перенести на минуту или пропустить
+      этот запуск.</li>
+      <li><b>Повторы после ошибки</b>: до 10 попыток с паузой в минутах. Прогон,
+      остановленный кнопкой «⏹ Остановить», не повторяется.</li>
+    </ul>
+    <p class="note">
+      Собственные задачи планировщика Windows программа не создаёт: расписание
+      действует, пока Backup Scheduler запущен — в окне или в трее.
+    </p>
+  </section>
+
+  <section id="screenshots">
+    <h2>Скриншоты</h2>
+    <p class="shots-hint">Нажмите на скриншот — он откроется крупнее; закрыть — клавиша Esc
+      или крестик в углу.</p>
+    <div class="shots">
+      <figure class="shot">
+        <a class="shot-zoom" href="media/main_windows.webp"
+           aria-label="Открыть скриншот главного окна крупнее">
+          <img src="media/main_windows.webp" alt="Главное окно со списком заданий, статусами и кнопками действий" loading="eager" decoding="async">
+          <span class="shot-hint" aria-hidden="true">увеличить</span>
+        </a>
+        <figcaption>Главное окно: список заданий, статус, алгоритм, дата последнего запуска и кнопки
+          «▶ Запустить» / «✏» / «🗑».</figcaption>
+      </figure>
+      <figure class="shot">
+        <a class="shot-zoom" href="media/add_new_task.webp"
+           aria-label="Открыть скриншот формы нового задания крупнее">
+          <img src="media/add_new_task.webp" alt="Диалог «Новое задание»: источник, назначение, алгоритм синхронизации" loading="eager" decoding="async">
+          <span class="shot-hint" aria-hidden="true">увеличить</span>
+        </a>
+        <figcaption>Новое задание: точка (локальная директория / FTP / Samba), выбор алгоритма;
+          ниже — расписание автозапуска с повторами.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Установка и первые шаги</h2>
+    <ol>
+      <li>Скачайте и запустите <code>BackupScheduler-0.3.0-setup.exe</code> —
+      выберите режим «для всех пользователей» (Program Files) или
+      «только для меня» (%LOCALAPPDATA%\Programs).</li>
+      <li>На странице соглашения примите условия и завершите установку.</li>
+      <li>«➕ Добавить задание»: укажите источник, назначение и алгоритм.</li>
+      <li>Проверьте задание пробным прогоном кнопкой «▶ Запустить» — и только
+      потом включайте расписание.</li>
+    </ol>
+    <p>
+      Задания хранятся в профиле пользователя
+      (<code>%APPDATA%\BackupScheduler\tasks.json</code>), поэтому программа
+      работает без прав администратора, а настройки переживают переустановку.
+      Удаление — через «Приложения и возможности» либо запуском
+      <code>unins000.exe</code> из папки программы.
+    </p>
+    <p class="note">Собрать из исходников: <code>cargo build --release</code>
+    (Rust, тулчейн <code>x86_64-pc-windows-msvc</code>). Требуется
+    Windows x64.</p>
+  </section>
+
+  <section id="license">
+    <h2>Лицензия и ответственность</h2>
+    <div class="disclaimer">
+      <p>
+        Backup Scheduler распространяется <b>бесплатно</b> под лицензией
+        <b>MIT</b> и предоставляется <b>«как есть»</b>, без каких-либо гарантий.
+        Автор не несёт ответственности за утрату, порчу или недоступность данных,
+        возникшие при использовании программы.
+      </p>
+      <p>
+        Обратите внимание: алгоритм «Очистить и скопировать» удаляет содержимое
+        назначения, а расписание может запускать задания без вашего участия.
+        Перед первым прогоном проверяйте источник и назначение и держите
+        запасную копию важных данных.
+      </p>
+      <p>
+        Полный текст: <a href="EULA.txt">пользовательское соглашение (EULA)</a> ·
+        <a href="LICENSE">MIT License</a>
+      </p>
+    </div>
+  </section>
+
+  <section id="agents">
+    <h2>AI-ассистентам и инструментам</h2>
+    <p>
+      Для машинного чтения доступны:
+      <a href="llms.txt"><code>llms.txt</code></a> — индекс проекта и ссылок,
+      <a href="docs.md"><code>docs.md</code></a> — полная документация одним
+      файлом (установка, задания, алгоритмы, расписание, устранение неполадок),
+      и по темам: <a href="docs/user-guide.md">руководство пользователя</a>,
+      <a href="docs/architecture.md">архитектура</a>,
+      <a href="docs/sync-algorithms.md">алгоритмы</a>,
+      <a href="docs/development.md">разработка</a>.
+    </p>
+  </section>
+</main>
+
+<footer>
+  <p>
+    Backup Scheduler 0.3.0 · автор — Артур Осипян
+    (<a href="mailto:arthur@osipyan.ru">arthur@osipyan.ru</a>) ·
+    лицензия MIT · приложение бесплатное и предоставляется «как есть».
+  </p>
+  <p>Программа работает локально и соединяется только с серверами, которые вы
+  указали в заданиях. Телеметрия отсутствует.</p>
+</footer>
+
+<dialog id="lightbox" class="lightbox" aria-label="Скриншот крупнее">
+  <button class="lightbox-close" type="button" aria-label="Закрыть просмотр">✕</button>
+  <img alt="">
+  <p class="lightbox-caption"></p>
+</dialog>
+
+<script>
+/* Лайтбокс скриншотов. Отказ от JavaScript ничего не ломает: ссылки .shot-zoom
+   ведут прямо на файл изображения, а <dialog> вместе с этим скриптом добавляет
+   только просмотр поверх страницы (по Esc диалог закрывается нативно). Адресов и
+   внешних зависимостей здесь нет: путь берётся из href самой ссылки. */
+(function () {
+  var box = document.getElementById('lightbox');
+  if (!box || typeof box.showModal !== 'function') { return; }
+  var shown = box.querySelector('img');
+  var caption = box.querySelector('.lightbox-caption');
+  Array.prototype.forEach.call(document.querySelectorAll('.shot-zoom'), function (link) {
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      var thumb = link.querySelector('img');
+      shown.src = link.getAttribute('href');
+      shown.alt = thumb ? thumb.getAttribute('alt') : '';
+      var figure = link.closest('figure');
+      var text = figure ? figure.querySelector('figcaption') : null;
+      caption.textContent = text ? text.textContent.trim() : '';
+      box.showModal();
+    });
+  });
+  box.querySelector('.lightbox-close').addEventListener('click', function () { box.close(); });
+  box.addEventListener('click', function (event) { if (event.target === box) { box.close(); } });
+})();
+</script>
+</body>
+</html>
+

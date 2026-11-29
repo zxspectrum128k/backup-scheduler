@@ -1,0 +1,26 @@
+[package]
+name = "backup_scheduler"
+version = "0.3.0"
+edition = "2021"
+description = "Windows GUI приложение для создания заданий резервного копирования директорий"
+license = "MIT"
+authors = ["Arthur Osipyan <arthur@osipyan.ru>", "AI-ассистент на модели Qwen 3.8 Flash Next"]
+
+[dependencies]
+eframe = "0.29"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+suppaftp = "6"
+rfd = "0.15"
+tray-icon = "0.27"
+# Только для показа окна из трея (ShowWindow/SetForegroundWindow):
+# при скрытом окне eframe не генерирует кадров, поэтому
+# ViewportCommand::Visible не обработается.
+windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

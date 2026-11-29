@@ -1,0 +1,14 @@
+/target
+
+# Логи сборки и отладки
+*.log
+
+# Артефакты инсталлятора (installer\build.ps1)
+/dist
+
+# Бинарники для сайта (website\download) — выкладываются при релизе
+/website/download/*
+!/website/download/README.md
+
+# Локальные данные пользователя (устаревшее расположение рядом с exe)
+tasks.json
