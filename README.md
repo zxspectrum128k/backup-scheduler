@@ -1,187 +1,185 @@
 # Backup Scheduler
 
-Windows GUI приложение на Rust для создания и запуска заданий резервного
-копирования директорий.
+A Windows GUI application written in Rust for creating and running directory
+backup jobs.
 
-> **Готовый билд** — на сайте проекта: <https://bs.osipyan.ru/>. Там же
-> установщик `BackupScheduler-0.4.0-setup.exe` и portable-архив
-> `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11, x64).
-> Исходники, история изменений и задачи:
+> **Ready-to-run build** — on the project site: <https://bs.osipyan.ru/>.
+> There you also find the installer `BackupScheduler-0.4.0-setup.exe` and the
+> portable archive `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11,
+> x64). Source code, changelog and open tasks:
 > <https://github.com/zxspectrum128k/backup-scheduler>.
 
-## Возможности
+## Features
 
-- **Задания**: источник → назначение, сохраняются между запусками в `tasks.json`.
-- **Типы точек** (источника и назначения):
-  - локальная директория (например `D:\Документы`);
-  - FTP-сервер + путь (хост, порт, логин/пароль);
-  - Samba-сервер (SMB) + путь (`\\host\share\путь`, авторизация через `net use`).
-- **Алгоритмы синхронизации**:
-  1. *Очистить и скопировать* — удалить все старые файлы в назначении, затем
-     скопировать всё из источника;
-  2. *Заменить* — перезаписать все старые файлы в назначении;
-  3. *Дополнить с версиями* — добавить новые файлы, сохранив старые версии
-     (переименование с меткой времени), если размеры файлов отличаются;
-     файлы одинакового размера пропускаются.
-- Кнопка **«▶ Запустить»** напротив каждого задания; выполнение в фоновом
-  потоке с живым прогрессом и кнопкой **«⏹ Остановить»**.
-- **Прогресс и лог**:
-  - прогресс-бар по числу обработанных файлов — включается галочкой
-    «Показывать прогресс-бар» в настройках задания (может замедлять
-    копирование больших директорий);
-  - отдельная вкладка **Log** с подробным логом копирования; во время
-    работы её подпись меняется на `Log (N)`, где `N` — число скопированных
-    файлов.
-- **Расписание автозапуска** (настройка задания): ежедневно в ЧЧ:ММ, каждые
-  N минут или по выбранным дням недели; работает и когда окно свёрнуто в трей.
-  Дополнительно настраивается поведение в нештатных ситуациях:
-  - пропущенный запуск (момент прошёл при закрытой программе или спящем ПК) —
-    пропустить или догнать один раз при запуске;
-  - если задание ещё выполняется — перенести запуск на минуту или пропустить;
-  - повторы после ошибки: до 10 попыток с паузой в минутах (прогон,
-    остановленный кнопкой «⏹ Остановить», не повторяется).
-- **Колонка «Последний запуск»** хранит дату, результат и итог прогона
-  (`%d.%m.%Y %H:%M`) в `tasks.json` — сведения не теряются после закрытия
-  приложения.
-- **Сворачивание в трей**: крестик окна не завершает программу — значок в
-  системном трее с меню «Открыть» / «Выйти».
-- **Только один экземпляр**: повторный запуск не создаёт копию программы, а
-  показывает её окно (в том числе спрятанное в трее). Иначе два процесса
-  писали бы в один `tasks.json` и дублировали прогоны по расписанию.
-- **Автозагрузка при входе в Windows** — переключатель в шапке окна
-  (реестр, раздел `Run` текущего пользователя).
-- **Управление из консоли** — `bsctl.exe` рядом с программой: список, создание,
-  правка, удаление, запуск, остановка и контроль заданий. Рассчитан на скрипты
-  и AI-агентов: `--json` с полем `schema`, коды выхода и `--follow` с потоком
-  строк журнала. Подробности — в разделе «Управление из консоли» ниже.
-- **ℹ О программе** — версия, авторство, путь к файлу заданий и краткая
-  лицензионная оговорка («как есть», без гарантий).
+- **Jobs**: source → destination, persisted between runs in `tasks.json`.
+- **Endpoint types** (for both source and destination):
+  - a local directory (for example `D:\Documents`);
+  - an FTP server + a path on it (host, port, user/password);
+  - a Samba server (SMB) + a path (`\\host\share\path`, authorized via `net use`).
+- **Sync algorithms**:
+  1. *Clean and copy* — delete all old files in the destination, then copy
+     everything from the source;
+  2. *Overwrite* — overwrite all old files in the destination;
+  3. *Append with versions* — add new files, keeping old versions (renamed with
+     a timestamp) when file sizes differ; files of identical size are skipped.
+- A **“▶ Run”** button next to every job; execution runs in a background thread
+  with live progress and a **“⏹ Stop”** button.
+- **Progress and log**:
+  - a progress bar counting processed files — enabled by the “Show progress
+    bar” checkbox in the job settings (it can slow down copying of very large
+    directories);
+  - a separate **Log** tab with the detailed copy log; while a job runs its
+    caption changes to `Log (N)`, where `N` is the number of files copied.
+- **Scheduled runs** (a job setting): daily at HH:MM, every N minutes, or on
+  selected weekdays; works also when the window is minimized to the system
+    tray. Behaviour in edge cases is configurable as well:
+  - a missed run (the moment passed while the program was closed or the PC was
+    asleep) — skip it, or catch up once when the program starts;
+  - if the job is still running — postpone the start by a minute or skip it;
+  - retries after an error: up to 10 attempts with a pause in minutes (a run
+    stopped with “⏹ Stop” is not retried).
+- The **“Last run”** column keeps the date, the result and the outcome of the
+  run (`%d.%m.%Y %H:%M`) in `tasks.json` — the information survives closing
+  the application.
+- **Minimize to tray**: the window's cross does not terminate the program — an
+  icon stays in the system tray with an “Open” / “Exit” menu.
+- **Single instance**: starting the program again does not create a copy, it
+  shows the existing window (including one hidden in the tray). Otherwise two
+  processes would write to the same `tasks.json` and duplicate scheduled runs.
+- **Start with Windows** — a switch in the window header (registry, the current
+  user's `Run` key).
+- **Console control** — `bsctl.exe` next to the program: list, create, edit,
+  delete, run, stop and monitor jobs. Built for scripts and AI agents: `--json`
+  with a `schema` field, exit codes and `--follow` streaming log lines. Details
+  in the “Console control (bsctl)” section below.
+- **ℹ About** — version, authorship, path to the job file and a short license
+  notice (“as is”, no warranty).
 
-## Установка
+## Installation
 
-Готовый установщик — `dist\BackupScheduler-<версия>-setup.exe` (или файл со
-страницы скачивания сайта). При запуске он сначала показывает
-**пользовательское соглашение** (`EULA.txt`, страница с обязательным принятием),
-затем предлагает выбрать режим:
+Use the ready installer — `dist\BackupScheduler-<version>-setup.exe` (or the
+file from the site's download section). When launched it first shows the
+**end-user license agreement** (`EULA.txt`, a page that must be accepted), then
+offers to choose the installation mode:
 
-- **«для всех пользователей»** — установка в `Program Files` (нужны права
-  администратора);
-- **«только для меня»** — установка в `%LOCALAPPDATA%\Programs` (права
-  администратора не нужны).
+- **“for all users”** — installs into `Program Files` (administrator rights
+  required);
+- **“only for me”** — installs into `%LOCALAPPDATA%\Programs` (no administrator
+  rights needed).
 
-Плюс галочки «ярлык на рабочем столе» и «запускать при входе в Windows».
-Ярлык в меню «Пуск» создаётся всегда; удаление — через
-«Программа и компоненты». Копия `EULA.txt` остаётся в папке программы, чтобы
-условия можно было перечитать.
+Plus checkboxes for a desktop shortcut and “start when I sign in to Windows”.
+A Start-menu shortcut is always created; removal goes through “Apps &
+features”. A copy of `EULA.txt` stays in the program folder so the terms can be
+re-read.
 
-Задания в обоих режимах хранятся в профиле пользователя
-(`%APPDATA%\BackupScheduler\tasks.json`), а не в папке программы, поэтому
-работают без прав администратора и переживают переустановку. Если рядом со
-старой версией exe лежал `tasks.json`, он будет однократно скопирован в
-`%APPDATA%` при первом запуске.
+In both modes jobs are stored in the user profile
+(`%APPDATA%\BackupScheduler\tasks.json`), not in the program folder, so they
+work without administrator rights and survive a reinstall. If an old version
+had a `tasks.json` next to its exe, it is copied to `%APPDATA%` once, on the
+first start.
 
-Собрать установщик:
+Build the installer:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-Нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php)
-(`winget install --id JRSoftware.InnoSetup -e`). Флаг `-Zip` дополнительно
-собирает portable-архив, `-SkipBuild` — пересобирает только инсталлятор.
+Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install --id JRSoftware.InnoSetup -e`). The `-Zip` flag additionally
+builds the portable archive, `-SkipBuild` rebuilds only the installer.
 
-Полный цикл релиза — версия во всех файлах, сборка, артефакты в `website\download\`,
-проверка документации и закачка сайта на FTP — одной командой
-(`powershell -ExecutionPolicy Bypass -File deploy\release.ps1 -SetVersion <версия>`,
-доступы в `.env`): подробности в [Docs/development.md](Docs/development.md).
+The full release cycle — the version in every file, the build, artifacts in
+`website\download\`, the documentation check and uploading the site to FTP — in
+one command (`powershell -ExecutionPolicy Bypass -File deploy\release.ps1
+-SetVersion <version>`, credentials in `.env`): see
+[Docs/development.md](Docs/development.md).
 
-## Сборка и запуск
+## Build and run
 
-Требуется Rust (стабильный тулчейн `x86_64-pc-windows-msvc`) и Visual Studio
-Build Tools (компонента «Desktop development with C++») для линкера MSVC.
+Requires Rust (stable toolchain `x86_64-pc-windows-msvc`) and Visual Studio
+Build Tools (the “Desktop development with C++” workload) for the MSVC linker.
 
 ```powershell
-cargo run              # отладочный запуск
-cargo build --release  # релизный exe: target\release\backup_scheduler.exe
-cargo test             # модульные тесты
+cargo run              # debug run
+cargo build --release  # release exe: target\release\backup_scheduler.exe
+cargo test             # unit tests
 ```
 
-## Управление из консоли (bsctl)
+## Console control (bsctl)
 
-Рядом с `backup_scheduler.exe` (в установщике и в portable-архиве) лежит
-`bsctl.exe` — консольная утилита для скриптов и AI-агентов. Она работает с тем
-же `tasks.json` и теми же блокировками, что и графическая версия, но окно не
-поднимает и диалогов не показывает.
+Next to `backup_scheduler.exe` (in the installer and in the portable archive)
+sits `bsctl.exe` — a console utility for scripts and AI agents. It works with
+the same `tasks.json` and the same locks as the GUI, but never raises a window
+and never shows a dialog.
 
 ```powershell
-bsctl task list                           # id, точки, алгоритм, последний запуск и его итог
-bsctl task list --json                    # то же машиночитаемо: {"schema":1,"tasks":[…]}
-bsctl task add --file task.json           # создать задание из JSON
-type task.json | bsctl task add           # то же конвейером (stdin)
-bsctl task edit --name "Фото" --file patch.json   # правка JSON-накладкой (только нужные ключи)
-bsctl task run --name "Фото"              # выполнить и дождаться итога
-bsctl task run --id <uuid> --json         # ход прогона: по одному JSON в строке
-bsctl task status --name "Фото" --follow  # состояние раз в секунду до конца прогона
-bsctl task stop --name "Фото"             # остановить прогон, в том числе запущенный из GUI
+bsctl task list                           # id, endpoints, algorithm, last run and its outcome
+bsctl task list --json                    # the same, machine-readable: {"schema":1,"tasks":[…]}
+bsctl task add --file task.json           # create a job from JSON
+type task.json | bsctl task add           # the same through a pipe (stdin)
+bsctl task edit --name "Photos" --file patch.json   # edit via a JSON overlay (only the keys you give)
+bsctl task run --name "Photos"            # run and wait for the outcome
+bsctl task run --id <uuid> --json         # the run itself: one JSON object per line
+bsctl task status --name "Photos" --follow  # state once a second until the run ends
+bsctl task stop --name "Photos"           # stop a run, including one started from the GUI
 bsctl task rm --id <uuid>
-bsctl --help                              # полная справка, --version — версия
+bsctl --help                              # full help, --version — the version
 ```
 
-Задание указывается `--id <uuid>` или `--name <имя>` (поиск по имени
-регистронезависимый, сравнивается по Юникоду — русские названия в разных
-регистрах находятся); если имя подходит нескольким заданиям — это ошибка, а не
-угадывание. Секреты в аргументы не принимаются: `--password-src-stdin` и
-`--password-dst-stdin` читают пароль строкой из stdin — иначе он остался бы в
-истории команд и в списке процессов. Так как JSON тоже приходит по stdin,
-пароль из stdin доступен только вместе с `--file <путь>`; в выводе пароль
-показывается как `"***"`.
+A job is addressed with `--id <uuid>` or `--name <name>` (name lookup is
+case-insensitive and compares by Unicode, so a name typed in a different case is
+still found); if a name matches several jobs, that is an error rather than a
+guess. Secrets are never taken as arguments: `--password-src-stdin` and
+`--password-dst-stdin` read the password as a line from stdin — otherwise it
+would stay in the shell history and in the process list. Since the JSON also
+comes from stdin, a stdin password is available only together with
+`--file <path>`; in output the password is shown as `"***"`.
 
-Коды выхода: `0` — успех (для `stop` — в том числе когда останавливать нечего),
-`1` — прогон завершился ошибкой или был остановлен, ошибка ввода-вывода,
-`2` — неверные аргументы, нет такого задания, название неоднозначно либо JSON
-не проходит проверку задания. Программа GUI перечитывает `tasks.json`, поэтому
-правка из консоли видна в окне через пару секунд (и наоборот); выполнение одного
-задания возможно только в одном процессе — второй (`run` из консоли при
-выполняющемся из окна) получит отказ.
+Exit codes: `0` — success (for `stop`, also when there is nothing to stop),
+`1` — the run ended with an error or was stopped, or an I/O error, `2` — bad
+arguments, no such job, an ambiguous name, or JSON that fails job validation. The
+GUI reloads `tasks.json`, so a console edit shows up in the table after a couple
+of seconds (and the other way round); one job can run in only one process — the
+second attempt (`run` from the console while the GUI is running it) is refused.
 
-Два ограничения стоит держать в голове: по расписанию задания запускает
-приложение (окно или трей), `bsctl` меняет только настройки расписания; адрес
-файлов заданий и прогонов можно переопределить переменной
-`BACKUP_SCHEDULER_DATA_DIR` (по умолчанию `%APPDATA%\BackupScheduler`).
+Two limitations are worth keeping in mind: scheduled jobs are started by the
+application (window or tray), `bsctl` only changes the schedule settings; the
+location of the job and run files can be overridden with the
+`BACKUP_SCHEDULER_DATA_DIR` variable (default `%APPDATA%\BackupScheduler`).
 
-## Документация
+## Documentation
 
-| Документ | Описание |
+| Document | Description |
 |---|---|
-| [Docs/architecture.md](Docs/architecture.md) | Архитектура и модули |
-| [Docs/user-guide.md](Docs/user-guide.md) | Руководство пользователя |
-| [Docs/sync-algorithms.md](Docs/sync-algorithms.md) | Семантика алгоритмов синхронизации |
-| [Docs/development.md](Docs/development.md) | Разработка, тесты, соглашения |
-| [EULA.txt](EULA.txt) | Пользовательское соглашение (русский), включает текст MIT |
-| [website/index.html](website/index.html) | Страница проекта (английский + переключатель на русский): скачивание, кликабельные скриншоты |
-| [website/llms.txt](website/llms.txt) | Индекс для AI-ассистентов |
-| [website/docs.md](website/docs.md) | Полная документация одним файлом (собирается `website\build-site.ps1`) |
-| [website/docs/user-guide.md](website/docs/user-guide.md) | Копии документации по темам (тоже собирает `build-site.ps1`) |
+| [Docs/architecture.md](Docs/architecture.md) | Architecture and modules |
+| [Docs/user-guide.md](Docs/user-guide.md) | User guide |
+| [Docs/sync-algorithms.md](Docs/sync-algorithms.md) | Semantics of the sync algorithms |
+| [Docs/development.md](Docs/development.md) | Development, tests, conventions |
+| [EULA.txt](EULA.txt) | End-user license agreement (Russian), includes the MIT text |
+| [website/index.html](website/index.html) | Project page (English with a switch to Russian): downloads, clickable screenshots |
+| [website/llms.txt](website/llms.txt) | Index for AI assistants |
+| [website/docs.md](website/docs.md) | Full documentation in one file (built by `website\build-site.ps1`) |
+| [website/docs/user-guide.md](website/docs/user-guide.md) | Per-topic documentation copies (also built by `build-site.ps1`) |
 
-## Ограничения
+## Limitations
 
-- Файлы передаются через память (буферизация целиком); для очень больших
-  файлов планируется стриминг.
-- FTP без TLS (FTPS) — в планах.
-- Расписание работает, пока приложение запущено (в том числе в трее):
-  собственного планировщика Windows (задачи служб) программа не создаёт.
-- Автозагрузка настраивается для текущего пользователя (HKCU).
+- Files are transferred through memory (fully buffered); streaming is planned
+  for very large files.
+- FTP without TLS (FTPS) — planned.
+- The schedule works while the application is running (including in the tray):
+  the program does not create its own Windows scheduler tasks.
+- Autostart is configured for the current user (HKCU).
 
-## Лицензия и ответственность
+## License and liability
 
-MIT (см. [LICENSE](LICENSE)). Приложение распространяется **бесплатно** и
-предоставляется **«как есть»**, без каких-либо гарантий; автор не несёт
-ответственности за утрату, порчу или недоступность данных. Подробно — в
-[пользовательском соглашении EULA.txt](EULA.txt) (на русском; включает полный
-текст MIT). Установщик показывает его на странице принятия лицензии, копия
-файла кладётся в папку программы, краткая оговорка есть в окне «О программе».
+MIT (see [LICENSE](LICENSE)). The application is distributed **free of charge**
+and provided **“as is”**, with no warranty of any kind; the author is not
+liable for loss, corruption or unavailability of data. Details are in the
+[end-user license agreement EULA.txt](EULA.txt) (in Russian; it includes the
+full MIT text). The installer shows it on the license page, a copy of the file
+is placed in the program folder, and a short notice is in the “About” window.
 
-Практический смысл: алгоритм «Очистить и скопировать» удаляет содержимое
-назначения, а расписание может запускать задания без вашего участия —
-проверяйте настройки задания на пробном прогоне и держите отдельную копию
-важных данных.
+What this means in practice: the “Clean and copy” algorithm deletes the contents
+of the destination, and the schedule can run jobs without your involvement —
+check a job's settings with a trial run and keep a separate copy of important
+data.

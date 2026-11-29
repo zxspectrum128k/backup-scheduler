@@ -64,7 +64,7 @@ $VersionPatterns = @(
     '(?<=BackupScheduler-)\d+\.\d+\.\d+',
     '(?<=версия )\d+\.\d+\.\d+',
     '(?<=version )\d+\.\d+\.\d+',
-    '(?<=версии файлов: )\d+\.\d+\.\d+',
+    '(?<=file versions: )\d+\.\d+\.\d+',
     '(?<=Backup Scheduler )\d+\.\d+\.\d+'
 )
 

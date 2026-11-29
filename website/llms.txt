@@ -1,88 +1,87 @@
 # Backup Scheduler
 
-Backup Scheduler — бесплатное приложение для Windows (Rust, egui) для заданий
-резервного копирования директорий: источник и назначение — локальная папка,
-FTP-сервер или Samba/SMB. Три алгоритма синхронизации, автоматический запуск по
-расписанию, работа из системного трея, подробный журнал. Приложение работает
-локально и соединяется только с серверами, указанными пользователем; телеметрия
-отсутствует. Лицензия MIT, распространяется бесплатно и «как есть».
+Backup Scheduler is a free Windows application (Rust, egui) for directory backup
+jobs: the source and the destination are a local folder, an FTP server or
+Samba/SMB. Three sync algorithms, automatic scheduled runs, operation from the
+system tray, a detailed log. The application works locally and connects only to
+the servers the user specifies; there is no telemetry. MIT licensed, distributed
+free of charge and “as is”.
 
-Все ссылки ниже — относительные, от корня сайта: этот файл лежит в том же
-каталоге, что и `index.html`, `docs.md` и `download\`. Домен в текст не зашит,
-поэтому индекс остаётся корректным при переносе на любую площадку
-(версии файлов: 0.4.0).
+All links below are relative, from the site root: this file sits in the same
+directory as `index.html`, `docs.md` and `download\`. The domain is not baked
+into the text, so the index stays correct when the site moves to any host
+(file versions: 0.4.0).
 
 ## Official resources
 
-- [Главная страница](index.html): описание, скриншоты, кнопки скачивания. Страница
-  двуязычная: разметка английская, русский текст включается переключателем в шапке
-  или ссылкой `index.html?lang=ru`
-- [Скачать установщик](download/BackupScheduler-0.4.0-setup.exe): установщик Inno Setup, Windows x64
-- [Скачать portable ZIP](download/BackupScheduler-0.4.0-portable-x64.zip): без установки
-- [Полная документация (Markdown, рус.)](docs.md): установка, задания, алгоритмы, расписание, хранение данных, устранение неполадок
-- [Документация по темам (рус.)](docs/user-guide.md): руководство пользователя, архитектура, алгоритмы, разработка
-- [Пользовательское соглашение EULA (рус.)](EULA.txt): «как есть», бесплатно, снятие ответственности за сохранность данных
-- [MIT License](LICENSE): текст лицензии
+- [Home page](index.html): description, screenshots, download buttons. The page
+  is bilingual: the markup is English, the Russian text is switched on by the
+  button in the header or by the link `index.html?lang=ru`
+- [Download the installer](download/BackupScheduler-0.4.0-setup.exe): an Inno Setup installer, Windows x64
+- [Download the portable ZIP](download/BackupScheduler-0.4.0-portable-x64.zip): no installation
+- [Full documentation (Markdown)](docs.md): installation, jobs, algorithms, schedule, data storage, troubleshooting
+- [Documentation by topic](docs/user-guide.md): the user guide, architecture, algorithms, development
+- [End-user agreement EULA (Russian)](EULA.txt): “as is”, free of charge, no liability for data safety
+- [MIT License](LICENSE): the license text
 
-Документация и EULA пока только на русском; английская версия документации — в планах.
+## Key facts
 
-## Ключевые факты
-
-- Платформа: Windows 10 / 11, только x64. Язык интерфейса: русский или английский —
-  при первом запуске берётся язык Windows, переключается кнопками в шапке окна
-  (выбор сохраняется в `settings.json`; поддержан и внешний файл перевода
-  `langs\<код>.json`).
-- Типы точек: локальная директория (`D:\Документы`), FTP (хост, порт, логин,
-  пароль, без TLS), Samba/SMB через UNC-путь `\\host\share\путь` (авторизация
-  командой `net use`).
-- Алгоритмы синхронизации:
-  1. «Очистить и скопировать» — удаляет всё содержимое назначения, затем копирует источник;
-  2. «Перезаписать» — перезаписывает файлы назначения файлами источника;
-  3. «Дополнить с версиями» — копирует только новые файлы и файлы другого
-     размера, старую версию переименовывает с меткой времени
-     (`имя.ГГГГММДД-ЧЧММСС.расш`), файлы одинакового размера пропускает.
-- Расписание задания: ежедневно в `ЧЧ:ММ`, каждые N минут или по выбранным дням
-  недели. Дополнительно: политика пропущенного запуска (пропустить / догнать
-  один раз при старте приложения), политика наложения прогонов (перенести на
-  минуту / пропустить), повторы после ошибки (до 10, с паузой в минутах).
-- Расписание работает только пока запущено приложение (в окне или в трее);
-  задачи планировщика Windows программа не создаёт.
-- Хранение заданий: `%APPDATA%\BackupScheduler\tasks.json` (JSON, UTF-8).
-  Логин и пароль FTP хранятся в этом файле в открытом виде.
-- Отмена прогона: кнопка «⏹ Остановить»; начатый файл дописывается целиком,
-  остановленный прогон не повторяется автоматически.
-- Автозагрузка в Windows: одно значение `BackupScheduler` в
+- Platform: Windows 10 / 11, x64 only. Interface language: Russian or English —
+  the first start takes the Windows UI language, and it is switched by the
+  buttons in the window header (the choice is saved in `settings.json`; an
+  external translation file `langs\<code>.json` is supported as well).
+- Endpoint types: a local directory (`D:\Documents`), FTP (host, port, login,
+  password, no TLS), Samba/SMB through the UNC path `\\host\share\path`
+  (authorized with the `net use` command).
+- Sync algorithms:
+  1. “Clean and copy” — deletes everything in the destination, then copies the
+     source;
+  2. “Overwrite” — overwrites destination files with source files;
+  3. “Append with versions” — copies only new files and files of a different
+     size, renaming the old version with a timestamp
+     (`name.YYYYMMDD-HHMMSS.ext`), and skips files of identical size.
+- A job schedule: daily at `HH:MM`, every N minutes, or on the selected
+  weekdays. Additionally: the missed-run policy (skip / catch up once at
+  application start), the overlapping-run policy (postpone by a minute / skip),
+  retries after an error (up to 10, with a pause in minutes).
+- The schedule works only while the application is running (in the window or in
+  the tray); the program does not create Windows Task Scheduler tasks.
+- Job storage: `%APPDATA%\BackupScheduler\tasks.json` (JSON, UTF-8). The FTP
+  login and password are stored in that file in plain text.
+- Cancelling a run: the “⏹ Stop” button; a file that has been started is
+  finished completely, a stopped run is not retried automatically.
+- Windows autostart: a single `BackupScheduler` value in
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 
-## Управление из консоли (`bsctl.exe`)
+## Console control (`bsctl.exe`)
 
-Вместе с приложением устанавливается `bsctl.exe` — консольные команды для
-скриптов и планировщика Windows (работают с тем же `tasks.json`, окно не
-поднимают): `bsctl task list|add|edit|rm|run|stop|status`, параметры `--id` /
-`--name`, `--json`, `--file`, `--follow`, `--password-src-stdin` /
-`--password-dst-stdin`. Вывод и справка на английском (стабильно при любом языке
-окна), `--json` даёт объект с
-полем `"schema": 1`, пароли в выводе заменяются на `"***"`. Коды возврата:
-`0` — успех, `1` — прогон завершился ошибкой или остановлен, `2` — неверные
-аргументы или задание не найдено. Полная справка: `bsctl --help`.
+Installed next to the application, `bsctl.exe` provides console commands for
+scripts and the Windows Task Scheduler (they work with the same `tasks.json` and
+raise no window): `bsctl task list|add|edit|rm|run|stop|status`, the parameters
+`--id` / `--name`, `--json`, `--file`, `--follow`, `--password-src-stdin` /
+`--password-dst-stdin`. Output and help are in English (stable regardless of the
+window's language), `--json` returns an object with a `"schema": 1` field, and
+passwords in the output are replaced with `"***"`. Exit codes: `0` — success,
+`1` — the run ended with an error or was stopped, `2` — bad arguments or the job
+was not found. Full help: `bsctl --help`.
 
-Расписание по-прежнему выполняет само приложение (в окне или в трее): `bsctl`
-изменяет настройки расписания, но задания по часам не запускает. Директорию с
-файлами можно переопределить переменной `BACKUP_SCHEDULER_DATA_DIR`
-(по умолчанию `%APPDATA%\BackupScheduler`).
+The schedule is still executed by the application itself (in the window or in
+the tray): `bsctl` changes the schedule settings but does not start jobs by the
+clock. The directory with the files can be overridden by the
+`BACKUP_SCHEDULER_DATA_DIR` variable (default `%APPDATA%\BackupScheduler`).
 
-## Ограничения
+## Limitations
 
-- Файлы передаются через память целиком: очень большие файлы требуют
-  соответствующего объёма ОЗУ.
-- FTP без TLS (FTPS) не поддерживается.
-- Прогресс-бар по файлам включается отдельно и может замедлять копирование
-  больших директорий.
-- SMB реализован через UNC + `std::fs`, а не через собственный SMB-клиент.
+- Files are transferred through memory in full: very large files require a
+  matching amount of RAM.
+- FTP without TLS (FTPS) is not supported.
+- The per-file progress bar is a separate option and can slow down copying of
+  large directories.
+- SMB is implemented through UNC + `std::fs` rather than a custom SMB client.
 
-## Исходники и поддержка
+## Sources and support
 
-- Исходный код (репозиторий, MIT):
+- Source code (repository, MIT):
   https://github.com/zxspectrum128k/backup-scheduler
-- Документация: см. `docs.md`, раздел «Разработка».
-- Вопросы и сообщения об ошибках: arthur@osipyan.ru
+- Documentation: see `docs.md`, the “Development” section.
+- Questions and bug reports: arthur@osipyan.ru

@@ -1,80 +1,79 @@
-# Алгоритмы синхронизации
+# Sync algorithms
 
-Синхронизация работает по относительным путям файлов: дерево источника
-обходится рекурсивно, каждый файл идентифицируется путём относительно корня
-точки (разделитель `/`).
+Synchronization works on relative file paths: the source tree is walked
+recursively and every file is identified by its path relative to the endpoint
+root (the separator is `/`).
 
-## 1. Очистить и скопировать (`CleanThenCopy`)
+## 1. Clean and copy (`CleanThenCopy`)
 
-1. Все файлы (и директории) в **назначении** удаляются.
-2. Все файлы источника копируются в назначение.
+1. All files (and directories) in the **destination** are deleted.
+2. All source files are copied into the destination.
 
-Итог: назначение — точная копия источника. Лишние файлы назначения
-уничтожаются, поэтому используйте осторожно.
+Result: the destination is an exact copy of the source. Extra destination files
+are destroyed, so use it with care.
 
-## 2. Заменить (`ReplaceAll`)
+## 2. Overwrite (`ReplaceAll`)
 
-Каждый файл источника копируется в назначение поверх одноимённого (или
-создаётся, если его не было). Файлы, которых нет в источнике, в назначении
-**остаются**.
+Every source file is copied over its same-named counterpart in the destination
+(or created if it did not exist). Files that are not in the source **stay** in
+the destination.
 
-Итог: все файлы источника присутствуют в актуальном виде, история «про запас»
-не сохраняется.
+Result: all source files are present in their current form; no “just in case”
+history is kept.
 
-## 3. Дополнить с версиями (`KeepVersions`)
+## 3. Append with versions (`KeepVersions`)
 
-Для каждого файла источника с размером `S`:
+For each source file of size `S`:
 
-| Состояние в назначении | Действие |
+| State in the destination | Action |
 |---|---|
-| Файла нет | Копируется новый файл |
-| Есть, размер = S | Пропуск (считается идентичным) |
-| Есть, размер ≠ S | Старый файл переименовывается в `имя.ГГГГММДД-ЧЧММСС.расш`, затем копируется новый |
+| No such file | A new file is copied |
+| Present, size = S | Skipped (treated as identical) |
+| Present, size ≠ S | The old file is renamed to `name.YYYYMMDD-HHMMSS.ext`, then the new one is copied |
 
-Пример: `docs/report.pdf` (размер изменился) →
-в назначении появятся `report.20261128-143005.pdf` (старая версия)
-и `report.pdf` (новая).
+Example: `docs/report.pdf` (size changed) → the destination ends up with
+`report.20261128-143005.pdf` (the old version) and `report.pdf` (the new one).
 
-Сравнение по размеру — быстрая эвристика (без хеширования содержимого);
-файлы одинакового размера, но разного содержимого не будут обновлены.
-Компромисс скорости и точности для v0.1; в планах — опциональное хеширование.
+Comparing sizes is a fast heuristic (no content hashing); files of the same size
+but different content will not be updated. A speed-versus-accuracy trade-off for
+v0.1; optional hashing is planned.
 
-## Прогресс выполнения
+## Run progress
 
-Прогресс считается по файлам источника: `total` — число файлов в дереве
-источника, `done` увеличивается один раз на каждый обработанный файл:
+Progress is counted over source files: `total` is the number of files in the
+source tree, `done` increases once per processed file:
 
-| Алгоритм | Что увеличивает `done` |
+| Algorithm | What increases `done` |
 |---|---|
-| 1. `CleanThenCopy` | каждый скопированный файл (очистка назначения в `done` не учитывается) |
-| 2. `ReplaceAll` | каждый скопированный файл |
-| 3. `KeepVersions` | каждый скопированный, пропущенный и заменённый с версионированием файл |
+| 1. `CleanThenCopy` | every copied file (clearing the destination is not counted in `done`) |
+| 2. `ReplaceAll` | every copied file |
+| 3. `KeepVersions` | every copied, skipped and version-replaced file |
 
-Событие шага `Progress::Step { done, total, copied }` отправляется только
-когда в задании включён «Показывать прогресс-бар» — см.
-`Docs/user-guide.md`, раздел «Прогресс и лог». Строки журнала
-(`Progress::Info`) пишутся всегда, независимо от настройки.
+The step event `Progress::Step { done, total, copied }` is sent only when the
+job has “Show progress bar” enabled — see `Docs/user-guide.md`, the “Progress and
+log” section. Log lines (`Progress::Info`) are always written, regardless of the
+setting.
 
-## Остановка выполнения
+## Stopping a run
 
-Кнопка «⏹ Остановить» выставляет атомарный флаг, который движок проверяет
-между директориями и между файлами. Следствия для алгоритмов:
+The “⏹ Stop” button raises an atomic flag that the engine checks between
+directories and between files. Consequences for the algorithms:
 
-- алгоритм 1: удаление назначения и копирование обрываются на текущей
-  границе файла — в назначении остаётся частично заполненное дерево;
-- алгоритм 2 и 3: уже обработанные файлы (включая сохранённые старые версии)
-  остаются как есть, незавершённые не трогаются — повторный запуск продолжает
-  с того же места.
+- algorithm 1: clearing the destination and copying break at the current file
+  boundary — the destination keeps a partially filled tree;
+- algorithms 2 and 3: files already processed (including saved old versions)
+  stay as they are, unfinished ones are untouched — a rerun continues from the
+  same point.
 
-Прервать передачу одного файла посередине нельзя: начатый файл дописывается
-целиком.
+A single file transfer cannot be broken in the middle: a file that has been
+started is always finished completely.
 
-## Особенности по типам точек
+## Endpoint type specifics
 
-- **Локальная / SMB**: операции идут через `std::fs`; SMB — UNC-путь
-  `\\host\share`, при указанном пользователе выполняется `net use`.
-- **FTP**: корень точки = путь после логина; директории создаются по мере
-  надобности (`MKD` по сегментам), удаление — `DELE` для файлов + `RMD` для
-  пустых каталогов от вложенных к внешним; версионирование — `RNFR/RNTO`.
-- Пустая директория источника допустима: алгоритмы 1 и 2 тогда только
-  очищают/ничего не делают, алгоритм 3 — no-op.
+- **Local / SMB**: operations go through `std::fs`; SMB is a UNC path
+  `\\host\share`, and when a user is specified `net use` is executed.
+- **FTP**: the endpoint root = the path after login; directories are created as
+  needed (`MKD` per segment), deletion is `DELE` for files plus `RMD` for empty
+  directories from nested to outer; versioning uses `RNFR/RNTO`.
+- An empty source directory is allowed: algorithms 1 and 2 then only clear / do
+  nothing, algorithm 3 is a no-op.

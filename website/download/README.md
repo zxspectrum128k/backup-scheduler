@@ -1,12 +1,13 @@
-# Куда выкладывать сборки
+# Where to put the builds
 
-Сайт (`website\index.html`) ссылается на файлы в этой директории:
+The site (`website\index.html`) links to the files in this directory:
 
-- `BackupScheduler-<версия>-setup.exe` — установщик из `dist\` (собирает
+- `BackupScheduler-<version>-setup.exe` — the installer from `dist\` (built by
   `installer\build.ps1`);
-- `BackupScheduler-<версия>-portable-x64.zip` — portable-архив
+- `BackupScheduler-<version>-portable-x64.zip` — the portable archive
   (`installer\build.ps1 -Zip`).
 
-Бинарники в git не попадают (см. `.gitignore`): их выкладывают при релизе.
-Для тестов локально достаточно скопировать сюда собранные файлы и открыть
-`index.html` — кнопка «Скачать» станет рабочей.
+Binaries do not go into git (see `.gitignore`): they are published at release
+time. For local testing it is enough to copy the built files here and open
+`index.html` — the “Download” button starts working.
+

@@ -1,40 +1,40 @@
-# Разработка
+# Development
 
-## Окружение
+## Environment
 
 - Windows 10/11 x64.
-- Rust stable, тулчейн `x86_64-pc-windows-msvc`.
-- Линковка: Visual Studio Build Tools («Desktop development with C++») либо
-  другой комплект, дающий `link.exe` и SDK-библиотеки.
-- Проверка окружения:
+- Rust stable, the `x86_64-pc-windows-msvc` toolchain.
+- Linking: Visual Studio Build Tools (“Desktop development with C++”) or another
+  kit that provides `link.exe` and the SDK libraries.
+- Checking the environment:
 
 ```powershell
 cargo --version
 cargo check
 ```
 
-Если `cargo` не найден:
+If `cargo` is not found:
 
 ```powershell
 $env:Path += ";$env:USERPROFILE\.cargo\bin"
 ```
 
-## Зависимости
+## Dependencies
 
-| Крейт | Назначение |
+| Crate | Purpose |
 |---|---|
-| `eframe` 0.29 | окно + immediate mode GUI (egui) |
-| `serde`, `serde_json` | модели и `tasks.json` |
-| `chrono` | временные метки версий и журнала |
-| `uuid` | идентификаторы заданий |
-| `suppaftp` 6 | FTP-клиент (синхронный) |
-| `rfd` | системный диалог выбора папки |
-| `tray-icon` 0.27 | значок в системном трее и его меню (`muda` — меню) |
-| `windows-sys` 0.61 | только `ShowWindow`/`SetForegroundWindow` для возврата окна из трея |
+| `eframe` 0.29 | the window + immediate mode GUI (egui) |
+| `serde`, `serde_json` | models and `tasks.json` |
+| `chrono` | timestamps for versions and the log |
+| `uuid` | job identifiers |
+| `suppaftp` 6 | the FTP client (synchronous) |
+| `rfd` | the system folder picker dialog |
+| `tray-icon` 0.27 | the system tray icon and its menu (`muda` — the menu) |
+| `windows-sys` 0.61 | only `ShowWindow`/`SetForegroundWindow`, to bring the window back from the tray |
 
-Обновление eframe/egui — с проверкой API `run_native`, `Frame`, шрифтов.
+Updating eframe/egui requires checking the `run_native`, `Frame` and font APIs.
 
-## Сборка, тесты, lint
+## Build, tests, lint
 
 ```powershell
 cargo check --all-targets
@@ -43,571 +43,597 @@ cargo clippy --all-targets
 cargo build --release
 ```
 
-Релизный binary: `target\release\backup_scheduler.exe`
-(в release консоль скрыта флагом `windows_subsystem`).
+The release binary: `target\release\backup_scheduler.exe`
+(in release the console is hidden by the `windows_subsystem` flag).
 
-## Сборка установщика
+## Building the installer
 
-Нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php):
+Requires [Inno Setup 6](https://jrsoftware.org/isinfo.php):
 
 ```powershell
-winget install --id JRSoftware.InnoSetup -e    # при отсутствии прав — в возвышенном терминале
+winget install --id JRSoftware.InnoSetup -e    # in an elevated terminal without admin rights
 powershell -ExecutionPolicy Bypass -File installer\build.ps1
 ```
 
-Скрипт `installer\build.ps1` делает `cargo build --release`, вычитывает
-версию из `Cargo.toml` и передаёт её в `iscc.exe /DMyAppVersion=…`, кладёт
-результат в `dist\BackupScheduler-<версия>-setup.exe`. Флаг `-SkipBuild` —
-только инсталлятор, `-Zip` — дополнительно portable-архив.
+The `installer\build.ps1` script runs `cargo build --release`, reads the version
+from `Cargo.toml` and passes it to `iscc.exe /DMyAppVersion=…`, putting the
+result in `dist\BackupScheduler-<version>-setup.exe`. The `-SkipBuild` flag
+builds only the installer, `-Zip` additionally builds the portable archive.
 
-Особенности `installer\backup_scheduler.iss`:
+Notes on `installer\backup_scheduler.iss`:
 
-- **кодировка UTF-8 с BOM** — без BOM кириллица в описаниях заданий и в
-  имени вывода портится;
-- `PrivilegesRequired=admin` + `PrivilegesRequiredOverridesAllowed=dialog` —
-  пользователь выбирает режим «для всех» / «только для меня»; макросы
-  `{autopf}`, `{autoprograms}`, `{autodesktop}` и корень реестра `HKA`
-  разрешаются по выбранному режиму (HKLM или HKCU). Значение `Root: HK`
-  невалидно — используется только `HKA`;
-- `AppId` — стабильный GUID, **менять нельзя** (по нему Windows находит
-  установку при обновлении и удалении);
-- `AppPublisher` / `AppPublisherURL` (`mailto:arthur@osipyan.ru`) — контакт в
-  «Программы и компоненты»; `LicenseFile=..\EULA.txt` — страница
-  пользовательского соглашения в мастере установки (в разделе 6 файла есть
-  полный текст MIT, поэтому отдельный `LICENSE` на странице не нужен). Версия
-  приложения берётся из `Cargo.toml`, там же `authors` для окна «О программе»;
-- `EULA.txt` копируется в `{app}` — окно «О программе» показывает путь к нему.
-  Сам файл **обязан быть UTF-8 с BOM** (как и `.iss`): без BOM Inno Setup
-  считает его ANSI, и кириллица на странице соглашения превратится в
-  «кракозябры». Проверка BOM:
-  `[IO.File]::ReadAllBytes('EULA.txt')[0..2]` → `EF BB BF`;
-- `[Code]` при деинсталляции спрашивает про удаление
-  `%APPDATA%\BackupScheduler` — по умолчанию «Нет», потому что в режиме «для
-  всех» деинсталлятор работает от имени администратора и может показывать
-  профиль администратора, а не того пользователя, чьи задания нужны.
+- **UTF-8 with BOM encoding** — without the BOM the Cyrillic in task
+  descriptions and in the output name gets corrupted;
+- `PrivilegesRequired=admin` + `PrivilegesRequiredOverridesAllowed=dialog` — the
+  user picks the “for all users” / “only for me” mode; the `{autopf}`,
+  `{autoprograms}`, `{autodesktop}` macros and the `HKA` registry root resolve
+  according to the chosen mode (HKLM or HKCU). The value `Root: HK` is invalid —
+  only `HKA` is used;
+- `AppId` — a stable GUID, **it must not be changed** (Windows uses it to find
+  the installation when updating and uninstalling);
+- `AppPublisher` / `AppPublisherURL` (`mailto:arthur@osipyan.ru`) — the contact
+  in “Apps & features”; `LicenseFile=..\EULA.txt` — the end-user agreement page
+  in the setup wizard (section 6 of that file contains the full MIT text, so a
+  separate `LICENSE` page is not needed). The application version comes from
+  `Cargo.toml`, which also holds `authors` for the “About” window;
+- `EULA.txt` is copied to `{app}` — the “About” window shows the path to it. The
+  file itself **must be UTF-8 with BOM** (like the `.iss`): without a BOM Inno
+  Setup treats it as ANSI and the Cyrillic on the agreement page turns into
+  mojibake. BOM check: `[IO.File]::ReadAllBytes('EULA.txt')[0..2]` → `EF BB BF`;
+- `[Code]` asks, on uninstall, about deleting `%APPDATA%\BackupScheduler` — the
+  default is “No”, because in the “for all users” mode the uninstaller runs as
+  the administrator and may be looking at the administrator's profile rather
+  than the user whose jobs matter.
 
-Тихая установка для проверки:
+Silent installation for testing:
 `Setup.exe /CURRENTUSER /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`
-(режим «для всех» — `/ALLUSERS`).
+(the “for all users” mode — `/ALLUSERS`).
 
-## Сайт проекта (`website/`)
+## The project website (`website/`)
 
-Статичная страница без сборки и внешних зависимостей: `index.html` (описание,
-скриншоты, кнопки скачивания, раздел лицензии), `llms.txt` (индекс для
-AI-ассистентов, формат [llmstxt.org](https://llmstxt.org)) и сгенерированные
-файлы документации. Страница ссылается на файлы **относительно**
-(`EULA.txt`, `LICENSE`, `docs.md`, `docs/...`, `download/...`), поэтому все они
-обязаны лежать в `website\` — иначе ссылки битые.
+A static page with no build step and no external dependencies: `index.html`
+(description, screenshots, download buttons, the license section), `llms.txt`
+(the index for AI assistants, the [llmstxt.org](https://llmstxt.org) format) and
+the generated documentation files. The page references its files **relatively**
+(`EULA.txt`, `LICENSE`, `docs.md`, `docs/...`, `download/...`), so all of them
+must live in `website\` — otherwise the links are broken.
 
-Страница двуязычная и при этом **в одном файле** (вторая копия завести нельзя —
-разойдутся разметка, ссылки и кнопки): разметка `index.html` англоязычная
-(`lang="en"` — её видят поисковик и посетитель без JavaScript), а русский текст
-лежит в inline-блоке `<script type="application/json" id="i18n-ru">` и
-подмешивается на лету. Схема та же, что у приложения в `src\lang.rs`: ключ + две
-таблицы, только канон здесь английский. Язык выбирают: `?lang=ru|en` →
-`localStorage` (`backup-scheduler-lang`) → язык браузера; переключатель —
-`#lang-switch` в шапке. Разметка помечает строки атрибутами: `data-i18n` (текст),
-`data-i18n-html` (значение с инлайн `<b>`/`<code>`/`<a>`), `data-i18n-alt`,
-`-aria`, `-content`, `-title` (атрибуты). Кавычки внутри HTML-вставок каталога —
-одинарные, иначе проверка ссылок их не увидит.
+The page is bilingual yet **a single file** (a second copy is not allowed — the
+markup, the links and the buttons would drift apart): the `index.html` markup is
+English (`lang="en"` — what a crawler and a visitor without JavaScript see), and
+the Russian text lives in the inline `<script type="application/json"
+id="i18n-ru">` block that is applied on the fly. The scheme is the same the
+application uses in `src\lang.rs`: a key plus two tables, only here the canonical
+language is English. The language is chosen by `?lang=ru|en` → `localStorage`
+(`backup-scheduler-lang`) → the browser language; the switch is `#lang-switch` in
+the header. The markup marks strings with attributes: `data-i18n` (text),
+`data-i18n-html` (a value containing inline `<b>`/`<code>`/`<a>`), `data-i18n-alt`,
+`-aria`, `-content`, `-title` (attributes). Quotes inside the catalog's HTML
+inserts are single ones, otherwise the link check would not see them.
+
+Documentation is English: `README.md` and `Docs\*.md` are its source, and the
+generated `docs.md` / `docs\` are English too. Only `EULA.txt` stays Russian
+(the legal text is written in Russian), so the English page labels that one link
+with “(Russian)”.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File website\build-site.ps1
 ```
 
-Что делает скрипт:
+What the script does:
 
-1. собирает `docs.md` — полная документация одним файлом из `README.md` и
-   `Docs\user-guide.md` (заголовки `user-guide` повышаются на уровень, чтобы в
-   документе был один H1); относительные ссылки при этом переписываются под сайт:
-   `](docs/x.md)` → `](docs/x.md)`, `](x)` → `](x)`;
-2. копирует `Docs\*.md` в `website\docs\` (те же документы по темам);
-3. копирует `EULA.txt` и `LICENSE` в `website\` — на них ссылается раздел
-   лицензии страницы и `llms.txt`;
-4. проверяет подготовку: каждую относительную ссылку `index.html` и всех
-   markdown-файлов сайта (чтобы нигде не было 404), а также наличие артефактов
-   `download\BackupScheduler-<версия>-…`. Замечания печатает и завершается с
-   кодом 1;
-5. следит за переводом страницы: каталог `i18n-ru` обязан разбираться как JSON,
-   покрывать каждый ключ `data-i18n*` из разметки, не содержать лишних ключей,
-   совпадать с английскими фрагментами по набору тегов (`<code>`, `<a>`), а
-   сама разметка не должна содержать кириллицу вне каталога (подпись
-   переключателя исключена: она называется на языке, в который переключает).
-   Это сайт-аналог теста `en_table_covers_all_ru_keys`.
+1. builds `docs.md` — the full documentation in one file from `README.md` and
+   `Docs\user-guide.md` (the `user-guide` headings are demoted one level so the
+   document has a single H1); relative links are rewritten for the site along
+   the way: `](docs/x.md)` → `](docs/x.md)`, `](x)` → `](x)`;
+2. copies `Docs\*.md` into `website\docs\` (the same documents per topic);
+3. copies `EULA.txt` and `LICENSE` into `website\` — the page's license section
+   and `llms.txt` reference them;
+4. checks the preparation: every relative link of `index.html` and of all the
+   site's markdown files (so that nothing 404s), plus the presence of the
+   `download\BackupScheduler-<version>-…` artifacts. Remarks are printed and the
+   script exits with code 1;
+5. guards the page translation: the `i18n-ru` catalog must parse as JSON, cover
+   every `data-i18n*` key of the markup, contain no extra keys, match the
+   English fragments tag-for-tag (`<code>`, `<a>`), and the markup itself must
+   contain no Cyrillic outside the catalog (the switch label is excluded: it is
+   named in the language it switches to). This is the site counterpart of the
+   `en_table_covers_all_ru_keys` test.
 
-Домен в файлы не зашивается намеренно: страница, документация и `llms.txt`
-ссылаются на файлы относительными путями, поэтому каталог `website\` можно
-выложить на любую площадку и в любой подкаталог без правок. Нужен абсолютный
-URL (canonical, `og:url`) — его добавляет хостинг или веб-сервер.
+The domain is deliberately never baked into the files: the page, the
+documentation and `llms.txt` reference files by relative paths, so the
+`website\` directory can be published to any host and any subdirectory without
+edits. If an absolute URL is needed (canonical, `og:url`), the hosting or the
+web server adds it.
 
-Исключение — **внешние** ресурсы, которые не зависят от площадки: репозиторий
-`https://github.com/zxspectrum128k/backup-scheduler` (ссылки в навигации,
-разделе «Установка», футере `index.html` и в `llms.txt`). Проверка ссылок из
-`build-site.ps1` абсолютные `http(s)`-адреса не проверяет — только относительные
-пути, которые обязаны вести на существующий файл.
+The exception is **external** resources that do not depend on the host: the
+repository `https://github.com/zxspectrum128k/backup-scheduler` (links in the
+navigation, the “Installation” section, the `index.html` footer and in
+`llms.txt`). The link check in `build-site.ps1` does not validate absolute
+`http(s)` addresses — only relative paths, which must lead to an existing file.
 
-Скриптов на странице два, оба инлайн-блоками в конце `index.html`. Первый
-перекладывает её на русский (читает каталог `#i18n-ru`, выбирает язык по
-`?lang=` → `localStorage` → языку браузера, меняет `lang` у `<html>` и подпись
-переключателя) — без него остаётся английский вариант. Второй навешивает лайтбокс
-на скриншоты (клик по `.shot-zoom` открывает `<dialog id="lightbox">`, Esc и
-крестик закрывают). Оба — прогрессивные улучшения: сами ссылки ведут на файлы из
-`media\`, поэтому без JavaScript и без внешних библиотек скриншот по-прежнему
-открывается (в новой вкладке), а переключателя языка просто нет. Пути берутся из
-`href` ссылки — добавлять адрес сайта в скрипт не нужно.
+There are two scripts on the page, both inline blocks at the end of
+`index.html`. The first switches it to Russian (reads the `#i18n-ru` catalog,
+picks the language by `?lang=` → `localStorage` → the browser language, updates
+the `lang` attribute of `<html>` and the switch label) — without it the English
+version remains. The second attaches a lightbox to the screenshots (clicking
+`.shot-zoom` opens `<dialog id="lightbox">`, Esc and the cross close it). Both
+are progressive enhancements: the links themselves point at files in `media\`, so
+without JavaScript and without external libraries a screenshot still opens (in a
+new tab), and there is simply no language switch. The paths come from the link's
+`href` — the site address does not need to be added to the script.
 
-`docs.md`, `docs\`, `website\EULA.txt`, `website\LICENSE` — артефакты сборки:
-править их руками нельзя (разойдутся с источниками), только перезапуск скрипта.
+`docs.md`, `docs\`, `website\EULA.txt`, `website\LICENSE` are build artifacts:
+they must not be edited by hand (they would drift from the sources), only
+regenerated by rerunning the script.
 
-Перед публикацией:
+Before publishing:
 
-1. артефакты в `download\` с именами `BackupScheduler-<версия>-setup.exe` и
-   `BackupScheduler-<версия>-portable-x64.zip` (их собирает
-   `installer\build.ps1 -Zip`); бинарники в git не попадают (`.gitignore`);
-2. скриншоты лежат в `website\media\` (`main_windows.webp` — главное окно,
-   `add_new_task.webp` — форма задания); при изменении интерфейса их стоит
-   обновить, имена в `index.html` при этом сохраняются;
-3. проверить, что хостинг отдаёт `.md` текстом (`text/markdown`/`text/plain`),
-   а не предлагает скачать.
+1. the artifacts in `download\` named `BackupScheduler-<version>-setup.exe` and
+   `BackupScheduler-<version>-portable-x64.zip` (built by
+   `installer\build.ps1 -Zip`); binaries do not go into git (`.gitignore`);
+2. screenshots live in `website\media\` (`main_windows.webp` — the main window,
+   `add_new_task.webp` — the job form); when the interface changes they should
+   be refreshed while keeping the names used in `index.html`;
+3. make sure the hosting serves `.md` as text (`text/markdown`/`text/plain`)
+   rather than offering it for download.
 
-Кодировки: `.iss`, корневой `EULA.txt` и **любой `.ps1` с кириллицей** — UTF-8
-**с** BOM (PowerShell 5.1 без BOM читает файл как ANSI и ломает парсинг);
-`llms.txt`, `docs.md`, `docs\*`, `index.html` и копии лицензий в `website\` —
-UTF-8 **без** BOM.
+Encodings: the `.iss`, the root `EULA.txt` and **any `.ps1` containing Cyrillic**
+— UTF-8 **with** BOM (PowerShell 5.1 reads a BOM-less file as ANSI and breaks
+parsing); `llms.txt`, `docs.md`, `docs\*`, `index.html` and the license copies in
+`website\` — UTF-8 **without** BOM.
 
-## Релиз и публикация на FTP
+## Release and FTP publication
 
-Выкладка — это `website\` целиком (вместе с `download\`) на FTP-хостинг. Чтобы
-не делать руками четыре шага (сборка → артефакты → версии в тексте → закачка),
-в `deploy\` лежат два скрипта; оба используют только штатный `curl.exe` из
-состава Windows 10/11, дополнительных зависимостей нет.
+Publishing means uploading the whole `website\` (together with `download\`) to
+FTP hosting. So that the four steps (build → artifacts → versions in the text →
+upload) are not done by hand, `deploy\` holds two scripts; both use only the
+stock `curl.exe` shipped with Windows 10/11, no extra dependencies.
 
-### Доступ (`\.env`)
+### Access (`.env`)
 
-Параметры соединения — в файле `.env` в корне репозитория. Он **не попадает в
-git** (`.gitignore`), шаблон `.env_example` — попадает:
-
-```powershell
-Copy-Item .env_example .env   # затем заполнить своими значениями
-```
-
-Обязательные поля: `FTP_SERVER` (хост, можно `хост:порт`, без схемы `ftp://`),
-`FTP_USER`, `FTP_PASSWORD`, `FTP_PATH` (каталог, куда ложится содержимое
-`website\`: на сервере получится `<FTP_PATH>/index.html`,
-`<FTP_PATH>/download/…`). Необязательные: `FTP_PORT`, `FTP_TLS` (явный FTPS /
-AUTH TLS; при `FTP_PORT=990` — implicit FTPS), `FTP_PASSIVE`,
-`FTP_TLS_INSECURE` (не проверять сертификат).
-
-Пароль в командную строку не попадает: скрипт передаёт его в curl через
-`--config -` со stdin. Перед выкладкой скрипт останавливается, если `.env`
-случайно добавлен в индекс git (`git rm --cached .env`).
-
-### Основной цикл — `deploy\release.ps1`
+The connection parameters live in the `.env` file in the repository root. It
+**does not go into git** (`.gitignore`), the `.env_example` template does:
 
 ```powershell
-.\deploy\release.ps1 -SetVersion 0.4.0        # новый релиз «под ключ»
-.\deploy\release.ps1                          # выложить текущую версию
-.\deploy\release.ps1 -SkipBuild               # артефакты уже собраны в dist\
-.\deploy\release.ps1 -SkipUpload              # только собрать и проверить сайт
-.\deploy\release.ps1 -SetVersion 0.4.0 -DryRun  # показать, что изменится
+Copy-Item .env_example .env   # then fill in your own values
 ```
 
-Шаги (порядок важен):
+Required fields: `FTP_SERVER` (host, may be `host:port`, without the `ftp://`
+scheme), `FTP_USER`, `FTP_PASSWORD`, `FTP_PATH` (the directory that receives the
+contents of `website\`: the server ends up with `<FTP_PATH>/index.html`,
+`<FTP_PATH>/download/…`). Optional: `FTP_PORT`, `FTP_TLS` (explicit FTPS /
+AUTH TLS; with `FTP_PORT=990` — implicit FTPS), `FTP_PASSIVE`,
+`FTP_TLS_INSECURE` (do not verify the certificate).
 
-1. `-SetVersion` — новая версия в `Cargo.toml`: он остаётся единственным
-   источником версии (из него же берёт версию `installer\build.ps1`);
-2. **синхронизация упоминаний версии** по `Cargo.toml` в `README.md`,
-   `EULA.txt`, `website\index.html` (ссылки `download/…`, «version …» в шапке
-   английской разметки и «версия …» в русском каталоге, `<code>` в разделе
-   установки, футер на обоих языках) и `website\llms.txt`; затем контроль,
-   что в этих файлах не осталось ссылки на другую версию;
-3. `installer\build.ps1 -Zip` → `dist\BackupScheduler-<версия>-setup.exe` и
-   `-portable-x64.zip` (флаг `-SkipBuild`);
-4. копирование обоих артефактов в `website\download\`;
-5. `deploy\deploy-site.ps1` — проверка сайта и закачка;
-6. печать команды для фиксации релиза (`git commit`, `git tag v<версия>`).
+The password never reaches the command line: the script hands it to curl through
+`--config -` from stdin. Before uploading, the script stops if `.env` was
+accidentally added to the git index (`git rm --cached .env`).
 
-Кодировки сохраняются побайтно: `EULA.txt` остаётся UTF-8 **с** BOM, файлы
-сайта — UTF-8 **без** BOM. Правки версий идут регулярками с опережением
-(`(?<=BackupScheduler-)…`, `(?<=версия )…`, `(?<=version )…`,
-`(?<=версии файлов: )…`, `(?<=Backup Scheduler )…`), поэтому заменяется только
-сама версия, а текст
-вокруг неё не трогается. Версию в `EULA.txt` скрипт обновляет, а дату редакции
-— нет, её правят руками при содержательных изменениях соглашения.
-
-### Закачка — `deploy\deploy-site.ps1`
+### The main cycle — `deploy\release.ps1`
 
 ```powershell
-.\deploy\deploy-site.ps1                  # проверка + полная выкладка
-.\deploy\deploy-site.ps1 -Probe           # только проверка доступа (см. ниже)
-.\deploy\deploy-site.ps1 -DryRun          # план: файлы и URL, без изменений
-.\deploy\deploy-site.ps1 -SkipChecks      # не пересобирать docs перед выкладкой
-.\deploy\deploy-site.ps1 -PruneOld        # удалить на сервере артефакты других версий
-.\deploy\deploy-site.ps1 -EnvFile D:\secrets\bs-production.env   # другой файл доступа
+.\deploy\release.ps1 -SetVersion 0.4.0        # a new release end to end
+.\deploy\release.ps1                          # publish the current version
+.\deploy\release.ps1 -SkipBuild               # artifacts are already built in dist\
+.\deploy\release.ps1 -SkipUpload              # just build and check the site
+.\deploy\release.ps1 -SetVersion 0.4.0 -DryRun  # show what would change
 ```
 
-1. читает и проверяет `.env` (обязательные поля, `.env` не в git-индексе);
-2. запускает `website\build-site.ps1` — он пересобирает `docs.md`, `docs\`,
-   копии лицензий и проверяет ссылки и наличие артефактов `download\`;
-   замечания = выход с кодом 1 = выкладка не начинается;
-3. грузит файлы: сначала `download\`, затем `docs\` и `media\`, и в последнюю
-   очередь `index.html` и `llms.txt` — чтобы ссылки на новую версию появились,
-   когда файлы уже на месте. Каталоги на сервере создаются сами
-   (`--ftp-create-dirs`);
-4. не выкладывает служебное: `download\README.md` и `build-site.ps1`
-   (список `$Exclude`);
-5. проверяет результат листингом `download\` — если установщика или ZIP-а
-   нужной версии там нет, скрипт завершается с ошибкой.
+Steps (the order matters):
 
-Артефакты старых версий на сервере **не удаляются** (на них могут вести
-внешние ссылки) — только по `-PruneOld`, и только строго по маске
-`BackupScheduler-<версия>-(setup.exe|portable-x64.zip)`.
+1. `-SetVersion` — the new version in `Cargo.toml`: it stays the single source of
+   the version (`installer\build.ps1` takes the version from it too);
+2. **synchronizing the version mentions** against `Cargo.toml` in `README.md`,
+   `EULA.txt`, `website\index.html` (the `download/…` links, “version …” in the
+   English markup and “версия …” in the Russian catalog, the `<code>` in the
+   installation section, the footer in both languages) and `website\llms.txt`;
+   then a control check that these files contain no reference to another
+   version;
+3. `installer\build.ps1 -Zip` → `dist\BackupScheduler-<version>-setup.exe` and
+   `-portable-x64.zip` (the `-SkipBuild` flag);
+4. copying both artifacts into `website\download\`;
+5. `deploy\deploy-site.ps1` — the site check and the upload;
+6. printing the commands for committing the release (`git commit`,
+   `git tag v<version>`).
 
-### Проверка доступа: `-Probe`
+Encodings are preserved byte for byte: `EULA.txt` stays UTF-8 **with** BOM, the
+site files stay UTF-8 **without** BOM. The version edits are regexes with a
+lookbehind (`(?<=BackupScheduler-)…`, `(?<=version )…`, `(?<=версия )…`,
+`(?<=file versions: )…`, `(?<=Backup Scheduler )…`), so only the version itself
+is replaced and the text around it is untouched. The script updates the version
+in `EULA.txt` but not the revision date — that is edited by hand when the
+agreement's substance changes.
 
-Перед первым релизом (и после смены пароля) полезно проверить доступ, ничего
-не выкладывая:
+### Upload — `deploy\deploy-site.ps1`
+
+```powershell
+.\deploy\deploy-site.ps1                  # check + full upload
+.\deploy\deploy-site.ps1 -Probe           # only check access (see below)
+.\deploy\deploy-site.ps1 -DryRun          # the plan: files and URLs, no changes
+.\deploy\deploy-site.ps1 -SkipChecks      # do not rebuild docs before uploading
+.\deploy\deploy-site.ps1 -PruneOld        # remove artifacts of other versions on the server
+.\deploy\deploy-site.ps1 -EnvFile D:\secrets\bs-production.env   # another access file
+```
+
+1. reads and validates `.env` (required fields, `.env` not in the git index);
+2. runs `website\build-site.ps1` — it rebuilds `docs.md`, `docs\`, the license
+   copies and checks the links and the presence of the `download\` artifacts;
+   remarks = exit code 1 = the upload does not start;
+3. uploads the files: first `download\`, then `docs\` and `media\`, and `index.html`
+   and `llms.txt` last — so that the links to the new version appear when the
+   files are already in place. Directories on the server are created by
+   themselves (`--ftp-create-dirs`);
+4. does not upload internal files: `download\README.md` and `build-site.ps1`
+   (the `$Exclude` list);
+5. verifies the result by listing `download\` — if the installer or the ZIP of
+   the required version is not there, the script fails.
+
+Artifacts of old versions on the server are **not deleted** (external links may
+point at them) — only with `-PruneOld`, and only strictly by the
+`BackupScheduler-<version>-(setup.exe|portable-x64.zip)` mask.
+
+### Access check: `-Probe`
+
+Before the first release (and after a password change) it is useful to check the
+access without uploading anything:
 
 ```powershell
 .\deploy\deploy-site.ps1 -Probe
 ```
 
-Скрипт листит `FTP_PATH`, сообщает, есть ли на сервере `download`, `docs`,
-`media`, `index.html`, затем заливает `.backup-scheduler-deploy-probe.tmp`,
-удаляет его и подтверждает право на запись. Код curl `67` = `530` — сервер
-отклонил логин/пароль (или требует FTPS: `FTP_TLS=true`).
+The script lists `FTP_PATH`, reports whether `download`, `docs`, `media` and
+`index.html` exist on the server, then uploads `.backup-scheduler-deploy-probe.tmp`,
+deletes it and confirms the write permission. curl code `67` = `530` — the server
+rejected the login/password (or it requires FTPS: `FTP_TLS=true`).
 
-### Частые проблемы
+### Common problems
 
-| Что видно | Что это значит и что делать |
+| What you see | What it means and what to do |
 | --- | --- |
-| `curl: (67) Access denied: 530` / `530 Login authentication failed` | Неверные `FTP_USER`/`FTP_PASSWORD`. Проверь регистр и раскладку; логин хостинга часто вида `user@домен` или с префиксом аккаунта. Если аккаунт создан давно — поменяй пароль в панели и обнови `.env`. |
-| `530` только при `FTP_TLS=false`, а с `FTP_TLS=true` вход проходит | Сервер требует шифрование: оставь `FTP_TLS=true`, для самоподписанного сертификата добавь `FTP_TLS_INSECURE=true`. |
-| `curl: (9) Remote directory not found` (или `550`) | Неверный `FTP_PATH`. Учитывай, что путь берётся от корня FTP-аккаунта, а не от корня диска. |
-| Таймаут (`curl: (28)`) или «соединение сброшено» | Сервер недоступен, порт закрыт файрволом, либо временная блокировка после серии неудачных входов — подожди и повтори `-Probe`. |
-| Листинг не читается (`curl: (5)`), при этом загрузка идёт | Пассивный режим не подходит: `FTP_PASSIVE=false` (активный режим требует открытых портов от клиента). |
-| Ошибка handshake/сертификата при FTPS | Самоподписанный сертификат: `FTP_TLS_INSECURE=true` (или `FTP_PORT=990` для implicit FTPS). |
+| `curl: (67) Access denied: 530` / `530 Login authentication failed` | Wrong `FTP_USER`/`FTP_PASSWORD`. Check the case and the keyboard layout; a hosting login is often of the form `user@domain` or has an account prefix. If the account is old — change the password in the control panel and update `.env`. |
+| `530` only with `FTP_TLS=false`, while `FTP_TLS=true` logs in | The server requires encryption: keep `FTP_TLS=true`, and for a self-signed certificate add `FTP_TLS_INSECURE=true`. |
+| `curl: (9) Remote directory not found` (or `550`) | Wrong `FTP_PATH`. Remember that the path is taken from the root of the FTP account, not from the root of the disk. |
+| A timeout (`curl: (28)`) or “connection reset” | The server is unavailable, the port is blocked by a firewall, or there is a temporary block after a series of failed logins — wait and repeat `-Probe`. |
+| The listing cannot be read (`curl: (5)`) while uploads work | Passive mode does not fit: `FTP_PASSIVE=false` (active mode requires open ports on the client side). |
+| A handshake/certificate error over FTPS | A self-signed certificate: `FTP_TLS_INSECURE=true` (or `FTP_PORT=990` for implicit FTPS). |
 
-Быстрая самодиагностика без скрипта (пароль в командной строке не светится):
+Quick self-diagnosis without the script (the password does not appear on the
+command line):
 
 ```powershell
-'user = "ЛОГИН:ПАРОЛЬ"' | curl.exe --config - --silent --show-error --list-only ftp://ХОСТ:21/ПУТЬ/
+'user = "LOGIN:PASSWORD"' | curl.exe --config - --silent --show-error --list-only ftp://HOST:21/PATH/
 ```
 
-## Как добавить
+## How to add
 
-### Алгоритм синхронизации
-1. `models.rs`: новый вариант `SyncAlgorithm` + подпись в `label()`.
-2. `sync.rs`: ветка в `match task.algorithm` внутри `do_sync`.
-3. `app.rs`: короткая подпись в `algo_short`.
-Форма (`draft.rs`) использует `SyncAlgorithm::ALL` — радиокнопки появятся сами.
+### A sync algorithm
+1. `models.rs`: a new `SyncAlgorithm` variant + a caption in `label()`.
+2. `sync.rs`: a branch in `match task.algorithm` inside `do_sync`.
+3. `app.rs`: a short caption in `algo_short`.
+The form (`draft.rs`) uses `SyncAlgorithm::ALL` — the radio buttons appear on
+their own.
 
-### Тип точки (например SFTP)
-1. `models.rs`: новый вариант `Endpoint` (serde tag).
-2. `sync.rs`: обработать во всех `match` (list/read/write/delete/version).
-3. `draft.rs`: вариант в `DraftEndpoint.kind`, поля формы, `build()`,
+### An endpoint type (for example SFTP)
+1. `models.rs`: a new `Endpoint` variant (serde tag).
+2. `sync.rs`: handle it in every `match` (list/read/write/delete/version).
+3. `draft.rs`: a `DraftEndpoint.kind` variant, the form fields, `build()`,
    `from_endpoint`.
 
-### Событие прогресса / настройка отображения
-1. `sync.rs`: новый вариант в `enum Progress` (или поле у `Progress::Step`);
-   отправка — через `Reporter` (`info()` / `step()`), чтобы не терять
-   централизованный учёт `done/total`.
-2. `app.rs`: разобрать событие в `process_events`, обновить `TaskStatus`
-   (`done` / `total` / `copied`) и вывод (`tasks_table`, `log_view`,
+### A progress event / a display setting
+1. `sync.rs`: a new variant in `enum Progress` (or a field of `Progress::Step`);
+   send it through `Reporter` (`info()` / `step()`) so the centralized
+   `done/total` bookkeeping is not lost.
+2. `app.rs`: handle the event in `process_events`, update `TaskStatus` (`done` /
+   `total` / `copied`) and the output (`tasks_table`, `log_view`,
    `log_tab_title`).
-3. Если событие дорогое — гейтить его отправку настройкой задания и
-   троттлить `ctx.request_repaint()` в `run_task`.
-4. Новая настройка задания: поле в `Task` обязательно с `#[serde(default)]`
-   (совместимость со старыми `tasks.json`) + поле/чекбокс в `TaskDraft`
+3. If the event is expensive — gate its sending on a job setting and throttle
+   `ctx.request_repaint()` in `run_task`.
+4. A new job setting: a field in `Task` always with `#[serde(default)]`
+   (compatibility with old `tasks.json`) + a field/checkbox in `TaskDraft`
    (`Default`, `from_task`, `build`).
 
-### Долгая операция с возможностью отмены
-Флаг `Arc<AtomicBool>` создаётся в `run_task`, кладётся в `BackupApp::cancels`
-и передаётся в `sync::run_sync(task, &cancel, report)`. Любой новый рабочий
-цикл движка обязан вызывать `check_cancel(cancel)?` (на каждой итерации
-обработки файлов и на каждой директории обхода); при отмене — возвращать
-`Err(STOP_MESSAGE.to_string())`, чтобы UI показал «⏹ Остановлено», а не
-«✖ Ошибка». Кнопка в таблице выставляет флаг (`Ordering::Relaxed`) и
+### A long operation with cancellation
+The `Arc<AtomicBool>` flag is created in `run_task`, stored in
+`BackupApp::cancels` and passed to `sync::run_sync(task, &cancel, report)`. Every
+new worker loop in the engine must call `check_cancel(cancel)?` (on each file
+processing iteration and on each directory of the walk); on cancellation it must
+return `Err(STOP_MESSAGE.to_string())` so the UI shows “⏹ Stopped” rather than
+“✖ Error”. The button in the table raises the flag (`Ordering::Relaxed`) and sets
 `TaskStatus::stopping`.
 
-### Расписание автозапуска (реализовано)
+### Scheduled runs (implemented)
 
-- Модель: `Schedule` + `ScheduleKind` в `models.rs` (`validate()` — время
-  `ЧЧ:ММ`, ненулевой интервал, непустой список дней; `next_run(after)` —
-  ближайший запуск строго позже `after`; `short_label()` — подпись строки).
-  Всё поле `Task::schedule` — `#[serde(default)]`.
-- Форма: `TaskDraft::schedule_ui` + `build_schedule()`; поля черновика —
-  `schedule_*` (индекс типа, строки времени/интервала, `Vec<usize>` дней).
-- Исполнение: поток `spawn_scheduler` (`app.rs`) с тиком `SCHEDULER_TICK`;
-  запускает прогон **сам** через `spawn_worker` и шлёт в UI `UiMsg::Started`.
-  Новый тип расписания = вариант `ScheduleKind` + ветка в `next_run()` —
-  поток и UI менять не нужно.
-- Снимок расписаний (`SchedMap`) обновляется из `persist()`; любой новый
-  путь изменения `self.tasks` обязан вызвать `persist()` или
-  `refresh_scheduler()`, иначе планировщик будет работать старыми данными.
+- The model: `Schedule` + `ScheduleKind` in `models.rs` (`validate()` — a `HH:MM`
+  time, a non-zero interval, a non-empty weekday list; `next_run(after)` — the
+  nearest start strictly after `after`; `short_label()` — the row caption). The
+  whole `Task::schedule` field is `#[serde(default)]`.
+- The form: `TaskDraft::schedule_ui` + `build_schedule()`; the draft fields are
+  `schedule_*` (the kind index, time/interval strings, a `Vec<usize>` of days).
+- Execution: the `spawn_scheduler` thread (`app.rs`) ticking `SCHEDULER_TICK`; it
+  starts a run **itself** via `spawn_worker` and sends `UiMsg::Started` to the UI.
+  A new schedule type = a `ScheduleKind` variant + a branch in `next_run()` — the
+  thread and the UI need no changes.
+- The schedule snapshot (`SchedMap`) is refreshed from `persist()`; any new path
+  that changes `self.tasks` must call `persist()` or `refresh_scheduler()`,
+  otherwise the scheduler works with stale data.
 
-### Трей, закрытие окна, выход из приложения
+### Tray, closing the window, exiting the application
 
-- В eframe 0.29 **нет** `App::on_close_event`; закрытие отменяется в `update()`:
-  `close_requested()` → `ViewportCommand::CancelClose` (+ `Visible(false)`).
-  Возврат окна — `Visible(true)` + `Focus`.
-- `MenuEvent`/`TrayIconEvent` в `tray-icon` — глобальные каналы: читай либо
-  `try_recv()` в `update()`, либо `recv()` в отдельном потоке. Выбран второй
-  вариант, чтобы «Выйти» работал при скрытом окне. Оба ресивера сразу двумя
-  потоками ловить нельзя.
-- Значок создаётся на UI-потоке (`build_tray()` в `BackupApp::new`) — на
-  Windows нужен работающий событийный цикл окна; `Icon::from_rgba` принимает
-  аргументы в порядке `(rgba, width, height)`.
-- **При скрытом окне кадров нет** (проверено): `update()` не вызывается, пока
-  окно скрыто, поэтому `ViewportCommand::Visible` из трея не работает — окно
-  показывают через Win32 `ShowWindow`/`SetForegroundWindow` (`show_main_window`,
-  зависимость `windows-sys`). Заголовком окна править нельзя — по нему оно и
-  находится (`app::WINDOW_TITLE`).
-- Пока окно скрыто, канал UI не вычитывается: рабочий поток отбрасывает
-  `Progress::Info` при длине больше `UI_CHANNEL_LIMIT`, а `Done`/`Step` шлёт
-  всегда. Флаг отмены из `cancels` удаляет **сам рабочий поток** — иначе
-  планировщик считал бы задание занятым, пока окно не откроют.
-- Флаг `exiting` (`Arc<AtomicBool>`) согласует выход: UI ставит его и закрывает
-  окно; если за 2 с процесс не завершился (окно скрыто, кадров нет), поток трея
-  вызывает `std::process::exit(0)` — данные заданий к этому моменту сохранены.
-- Если `build_tray()` вернул `None` (оболочка без области уведомлений),
-  закрытие окна работает как обычно — приложение не должно оставаться без
-  возможности выхода.
+- eframe 0.29 has **no** `App::on_close_event`; closing is cancelled in
+  `update()`: `close_requested()` → `ViewportCommand::CancelClose`
+  (+ `Visible(false)`). Bringing the window back is `Visible(true)` + `Focus`.
+- In `tray-icon`, `MenuEvent`/`TrayIconEvent` are global channels: read either
+  `try_recv()` in `update()`, or `recv()` in a separate thread. The second option
+  was chosen so that “Exit” works with a hidden window. Both receivers must not
+  be drained by two threads at once.
+- The icon is created on the UI thread (`build_tray()` in `BackupApp::new`) —
+  Windows needs a running window event loop; `Icon::from_rgba` takes its
+  arguments in the order `(rgba, width, height)`.
+- **With a hidden window there are no frames** (verified): `update()` is not
+  called while the window is hidden, so `ViewportCommand::Visible` from the tray
+  does not work — the window is shown through Win32
+  `ShowWindow`/`SetForegroundWindow` (`show_main_window`, the `windows-sys`
+  dependency). The window title must not be edited — that is how the window is
+  found (`app::WINDOW_TITLE`).
+- While the window is hidden the UI channel is not drained: the worker thread
+  drops `Progress::Info` once its length exceeds `UI_CHANNEL_LIMIT` and always
+  sends `Done`/`Step`. The cancellation flag is removed from `cancels` by **the
+  worker thread itself** — otherwise the scheduler would consider the job busy
+  until someone opens the window.
+- The `exiting` flag (`Arc<AtomicBool>`) coordinates the exit: the UI sets it and
+  closes the window; if the process has not finished within 2 s (hidden window,
+  no frames), the tray thread calls `std::process::exit(0)` — job data is saved
+  by that moment.
+- If `build_tray()` returned `None` (a shell without a notification area),
+  closing the window works as usual — the application must not stay alive
+  without a way out.
 
-### Автозагрузка (реестр)
+### Autostart (registry)
 
-`src/autostart.rs`: `is_enabled()` / `set_enabled(bool)` через `reg.exe`
-(`query|add|delete HKCU\...\CurrentVersion\Run /v BackupScheduler`), окно
-консоли скрыто `CREATE_NO_WINDOW`. Крейтов для реестра не добавляй.
+`src/autostart.rs`: `is_enabled()` / `set_enabled(bool)` through `reg.exe`
+(`query|add|delete HKCU\...\CurrentVersion\Run /v BackupScheduler`), the console
+window hidden with `CREATE_NO_WINDOW`. Do not add registry crates.
 
-### Единственный экземпляр
+### Single instance
 
-`src/single_instance.rs`: `acquire()` создаёт именованный мьютекс
-`Local\BackupScheduler.SingleInstance` (`CreateMutexW`) и возвращает держатель;
-`ERROR_ALREADY_EXISTS` → `None`. Вызов — самая первая операция `main`,
-держатель обязан жить до её конца (он и удерживает мьютекс). Отказ обрабатывается
-там же: `raise_existing_window()` поднимает окно работающего процесса, а если
-оно ещё не создано — `notify_already_running()` (`MessageBoxW`), затем `main`
-возвращает `Ok(())`, процесс завершается кодом 0.
+`src/single_instance.rs`: `acquire()` creates the named mutex
+`Local\BackupScheduler.SingleInstance` (`CreateMutexW`) and returns the holder;
+`ERROR_ALREADY_EXISTS` → `None`. The call is the very first operation of `main`,
+and the holder must live until its end (it is what keeps the mutex). The refusal
+is handled in the same place: `raise_existing_window()` raises the window of the
+running process, and if it does not exist yet — `notify_already_running()`
+(`MessageBoxW`), after which `main` returns `Ok(())` and the process exits with
+code 0.
 
-Почему мьютекс, а не lock-файл: он исчезает вместе с процессом (падение,
-завершение в диспетчере задач), поэтому блокиратор не «запоминается», и проверка
-атомарна — два одновременных первых запуска не проскочат оба. Префикс `Local\`
-означает пределы терминальной сессии: разные пользователи одной машины не
-мешают друг другу.
+Why a mutex rather than a lock file: it disappears with the process (a crash, a
+kill from Task Manager), so a blocker is never “remembered”, and the check is
+atomic — two simultaneous first starts cannot both pass. The `Local\` prefix
+means terminal-session scope: different users of one machine do not interfere.
 
-`CreateMutexW` в `windows-sys` 0.61 закрыт сразу тремя фичами —
-`Win32_System_Threading`, `Win32_Foundation` и `Win32_Security` (тип параметра
-`SECURITY_ATTRIBUTES`); без последней функция не компилируется, и это неочевидно.
+In `windows-sys` 0.61 `CreateMutexW` is gated by three features —
+`Win32_System_Threading`, `Win32_Foundation` and `Win32_Security` (the parameter
+type `SECURITY_ATTRIBUTES`); without the last one the function does not compile,
+which is not obvious.
 
-Проверка вручную: запусти `cargo run` (или установленное приложение), затем
-тот же exe ещё раз — второго окна и второго значка трея не появится, а
-существующее окно выйдет на передний план (в том числе спрятанное в трей).
-Переключатель в шапке откатывает значение при ошибке.
+Manual check: run `cargo run` (or the installed application), then the same exe
+again — no second window and no second tray icon appear, and the existing window
+comes to the foreground (including one hidden in the tray).
 
-## Консоль `bsctl` (v0.4)
+## The `bsctl` console (v0.4)
 
-CLI для скриптов и ИИ-агентов: `bsctl task list|add|edit|rm|run|stop|status`
-(`bsctl --help` — полная справка с форматом JSON и кодами возврата; команды
-принимаются и с префиксом `task`, и без него). Приложение и утилита работают с
-одной директорией данных — поэтому важно, кто и как договаривается между
-процессами.
+A CLI for scripts and AI agents: `bsctl task list|add|edit|rm|run|stop|status`
+(`bsctl --help` — the full help with the JSON format and the exit codes; commands
+are accepted both with and without the `task` prefix). The application and the
+utility work with one data directory — which is why who communicates with whom,
+between processes, matters.
 
-**Разделение целей сборки.** `src/lib.rs` — библиотека (модель, хранилище,
-движок, `runs`, `ipc`, `cli`), `src/main.rs` — GUI (`backup_scheduler.exe`,
-модули `app` и `draft` объявлены там же: они тянут eframe, трей и `rfd`),
-`src/bin/bsctl.rs` — консоль (`bsctl.exe`). Причина — не только вес eframe:
-релизный GUI собирается с `windows_subsystem = "windows"` и печатал бы в stdout
-«в пустоту», а `single_instance::acquire()` нужен только окну. `bsctl` мьютекс
-единственного экземпляра **не** захватывает: окон он не поднимает, а от гонок
-в файлы его берегут замки `ipc`.
+**Build target separation.** `src/lib.rs` is the library (model, storage,
+engine, `runs`, `ipc`, `cli`), `src/main.rs` is the GUI (`backup_scheduler.exe`,
+the `app` and `draft` modules are declared there too: they pull in eframe, the
+tray and `rfd`), `src/bin/bsctl.rs` is the console (`bsctl.exe`). The reason is
+not only the weight of eframe: the release GUI is built with
+`windows_subsystem = "windows"` and would print to stdout “into the void”, and
+`single_instance::acquire()` is needed only by the window. `bsctl` does **not**
+take the single-instance mutex: it raises no windows, and the `ipc` locks protect
+it from file races.
 
-**Договор между процессами.**
+**The contract between processes.**
 
-| Механизм | Что защищает |
+| Mechanism | What it protects |
 |---|---|
-| `ipc::acquire_tasks()` / `acquire_runs()` | «прочитали → изменили → записали» по `tasks.json` и `runs.json` (именованные мьютексы `Local\BackupScheduler.*Lock`) |
-| `std::sync::Mutex` внутри `ipc::acquire` | тот же файл от гонок *потоков одного* процесса: мьютекс Windows реентабелен для потока-владельца, поэтому сам по себе он их не разделяет |
-| `runs::ActiveRun` + heartbeat в `runs.json` | один прогон на задание: второй процесс видит свежую незавершённую запись и отказывает; запись убитого процесса протухает (`STALE_AFTER_SECS`) и не блокирует |
-| `runs::request_stop` / `stop_requested` / `clear_stop` (каталог `stops\`) | остановка прогона из другого процесса: рабочий поток проверяет файл-маркер рядом с флагом отмены |
-| `storage::ENV_DATA_DIR` = `BACKUP_SCHEDULER_DATA_DIR` | переопределение директории данных (тесты, портативный режим) |
-| `app::sync_with_disk`, `DISK_POLL` = 2 с | GUI видит правки консоли и прогоны консоли; `reload_tasks` сравнивает содержимое и не затирает ввод пользователя без изменений |
+| `ipc::acquire_tasks()` / `acquire_runs()` | the “read → modify → write” window over `tasks.json` and `runs.json` (named mutexes `Local\BackupScheduler.*Lock`) |
+| `std::sync::Mutex` inside `ipc::acquire` | the same file against races between *threads of one* process: a Windows mutex is reentrant for its owning thread, so on its own it does not separate them |
+| `runs::ActiveRun` + the heartbeat in `runs.json` | one run per job: the second process sees a fresh unfinished record and refuses; a killed process's record goes stale (`STALE_AFTER_SECS`) and does not block |
+| `runs::request_stop` / `stop_requested` / `clear_stop` (the `stops\` directory) | stopping a run from another process: the worker thread checks the marker file alongside the cancellation flag |
+| `storage::ENV_DATA_DIR` = `BACKUP_SCHEDULER_DATA_DIR` | overriding the data directory (tests, portable mode) |
+| `app::sync_with_disk`, `DISK_POLL` = 2 s | the GUI sees console edits and console runs; `reload_tasks` compares contents and does not overwrite user input without changes |
 
-**Как добавить команду.** 1) вариант в `cli::Command`; 2) разбор в `cli::parse`
-(чистая функция, без побочных эффектов — поэтому покрывается тестами без запуска
-процесса); 3) обработчик `cmd_*` с выводом в переданные `stdout`/`stderr` и
-кодом выхода; 4) строка в `HELP_BODY`; 5) тест в `mod tests` (`cmd(&[...], stdin)`
-уже умеет и JSON, и коды выхода). Секреты в аргументы не добавляй: только
-`--password-*-stdin`, в выводе — `***` (`cli::redacted`).
+**How to add a command.** 1) a `cli::Command` variant; 2) parsing in `cli::parse`
+(a pure function, no side effects — which is why it is testable without starting a
+process); 3) a `cmd_*` handler printing to the given `stdout`/`stderr` and
+returning an exit code; 4) a line in `HELP_BODY`; 5) a test in `mod tests`
+(`cmd(&[...], stdin)` already handles both JSON and exit codes). Do not add
+secrets as arguments: only `--password-*-stdin`, and `***` in output
+(`cli::redacted`).
 
-**Проверка вручную.** При открытом GUI: `bsctl task add --file task.json` →
-задание появляется в таблице в течение ~2 с; `bsctl task run --name "…"` →
-в окне виден прогресс и кнопка «⏹ Остановить»; «⏹» из окна останавливает
-консольный прогон (он завершается с кодом 1), и наоборот — `bsctl task stop`.
-Затем `bsctl task list --json` и `bsctl task status --name "…" --follow`.
+**Manual check.** With the GUI open: `bsctl task add --file task.json` → the job
+appears in the table within ~2 s; `bsctl task run --name "…"` → the window shows
+the progress and a “⏹ Stop” button; “⏹” from the window stops the console run
+(which exits with code 1), and vice versa — `bsctl task stop`. Then
+`bsctl task list --json` and `bsctl task status --name "…" --follow`.
 
-## Язык интерфейса и переводы (v0.5)
+## Interface language and translations (v0.5)
 
-- Единственный источник пользовательских строк — `src\lang.rs`: таблицы `RU`
-  (канон) и `EN`. Ключи — точечные имена по областям (`table.name`,
-  `run.stopped`, `sched.err.time`), переменные части в тексте — `{имя}`.
-- Как взять строку: `lang::t("ключ")` → `String` или
-  `lang::tf("ключ", &[("done", &n.to_string())])` с подстановкой `{done}`.
-  Каталог глобальный (`OnceLock<RwLock<Catalog>>`), поэтому язык доходит и до
-  окна, и до рабочего потока синхронизации, и до консоли — передавать язык
-  аргументом не нужно.
-- Язык процесса выбирает `lang::init()` в `main` обоих exe. Порядок:
-  `BACKUP_SCHEDULER_LANG` → `settings.json` (`Settings::lang`) →
-  `lang::system_lang()` (`GetUserDefaultUILanguage`, русский при `$0419`).
-  Переключатель в шапке окна — `BackupApp::set_language`: применяет язык сразу и
-  пишет `settings.json` под замком `ipc::acquire_settings`.
-- Внешний перевод — `%APPDATA%\BackupScheduler\langs\ru.json` и `en.json`:
-  плоский `{"ключ": "строка"}`. Он перекрывает встроенную таблицу, поэтому
-  правки перевода не требуют пересборки; повреждённый файл игнорируется, и
-  остаются встроенные строки.
-- Инварианты, которые проверяют тесты `src\lang.rs`: каждый ключ есть в `RU`,
-  тот же ключ есть в `EN`, дубликатов нет. Неизвестный ключ выводится как есть —
-  пропущенная строка должна быть видна, а не выглядеть пустотой.
-- Не переводятся: `WINDOW_TITLE` (по нему `FindWindowW` поднимает окно второго
-  запуска), заголовок вкладки `Log`, имена файлов, поля JSON и коды `EXIT_*`.
-- Консоль всегда печатает по-английски: `src\bin\bsctl.rs` сразу вызывает
-  `lang::set(Lang::En)`, и обратно язык не переключают — `Help` и JSON-ошибки
-  читают скрипты и агенты, им нужна стабильная картина независимо от языка окна.
-  Флага `--lang` сознательно нет.
-- Страница сайта переводится своим каталогом (`i18n-ru` в `website\index.html`),
-  `src\lang.rs` до браузера не дотягивается — см. раздел «Сайт проекта».
-- Сравнивать тексты состояния с переводами нельзя: `sync::STOP_MESSAGE`
-  остаётся внутренней константой, а признак остановленного прогона в
-  `spawn_worker` передаётся отдельно от текста итога.
-- `Task::last_summary` сохраняется уже переведённым: после смены языка старые
-  итоги остаются на прежнем языке (известное ограничение, план — в `Planned.md`).
+- The single source of user-facing strings is `src\lang.rs`: the `RU` (canonical)
+  and `EN` tables. Keys are dotted names by area (`table.name`, `run.stopped`,
+  `sched.err.time`), variable parts of a text are `{name}`.
+- How to get a string: `lang::t("key")` → `String`, or
+  `lang::tf("key", &[("done", &n.to_string())]))` with a `{done}` substitution.
+  The catalog is global (`OnceLock<RwLock<Catalog>>`), so the language reaches the
+  window, the synchronization worker thread and the console alike — the language
+  does not have to be passed as an argument.
+- The process language is chosen by `lang::init()` in `main` of both executables.
+  Order: `BACKUP_SCHEDULER_LANG` → `settings.json` (`Settings::lang`) →
+  `lang::system_lang()` (`GetUserDefaultUILanguage`, Russian for `$0419`). The
+  switch in the window header is `BackupApp::set_language`: it applies the
+  language immediately and writes `settings.json` under the `ipc::acquire_settings`
+  lock.
+- External translations — `%APPDATA%\BackupScheduler\langs\ru.json` and `en.json`:
+  a flat `{"key": "string"}`. They override the built-in table, so fixing a
+  translation needs no rebuild; a corrupted file is ignored and the built-in
+  strings remain.
+- The invariants checked by the `src\lang.rs` tests: every key exists in `RU`, the
+  same key exists in `EN`, there are no duplicates. An unknown key is printed as
+  is — a missing string must be visible, not look like an empty space.
+- Not translated: `WINDOW_TITLE` (`FindWindowW` raises the window of a second
+  start by it), the `Log` tab title, file names, JSON fields and the `EXIT_*`
+  codes.
+- The console always prints in English: `src\bin\bsctl.rs` calls
+  `lang::set(Lang::En)` right away, and the language is not switched back — the
+  `Help` text and JSON errors are read by scripts and agents, which need a stable
+  picture regardless of the window's language. There is deliberately no `--lang`
+  flag.
+- The site page is translated by its own catalog (`i18n-ru` in
+  `website\index.html`); `src\lang.rs` does not reach the browser — see the “The
+  project website” section.
+- State texts must not be compared with translations: `sync::STOP_MESSAGE` stays
+  an internal constant, and the “this run was stopped” signal in `spawn_worker` is
+  passed separately from the outcome text.
+- `Task::last_summary` is stored already translated: after a language switch old
+  outcomes remain in the previous language (a known limitation, the plan is in
+  `Planned.md`).
 
-## Отладка
+## Debugging
 
-- Логи движка видны на вкладке **Log**; в debug-сборке консоль активна
-  (`windows_subsystem` только в release) — туда идут `eprintln!`.
-- FTP удобно проверять на `vsftpd`/FileZilla Server в localhost.
-- SMB: `New-SmbShare` в PowerShell для тестовой шары.
+- The engine's log lines are visible on the **Log** tab; in a debug build the
+  console is active (`windows_subsystem` only in release) — `eprintln!` goes
+  there.
+- FTP is convenient to test against `vsftpd`/FileZilla Server on localhost.
+- SMB: `New-SmbShare` in PowerShell for a test share.
 
-## Тесты
+## Tests
 
 ```powershell
 cargo test
 ```
 
-Модульные тесты в `src/sync.rs`:
-- `versioned_rel_*` — формирование имён старых версий;
-- `parses_unix_list_line_*`, `detects_directory_flag_position` — парсер FTP LIST;
+Unit tests in `src/sync.rs`:
+- `versioned_rel_*` — building old-version file names;
+- `parses_unix_list_line_*`, `detects_directory_flag_position` — the FTP LIST
+  parser;
 - `reporter_sends_steps_when_progress_bar_enabled`,
-  `reporter_is_silent_without_progress_bar` — `Reporter` шлёт `Progress::Step`
-  только при включённом прогресс-баре;
-- `run_sync_emits_steps_only_with_progress_bar` — сквозной прогон на двух
-  временных локальных директориях: три шага прогресса с корректным `total`,
-  ноль шагов при выключенном прогресс-баре, файлы реально скопированы;
-- `run_sync_stops_on_cancel_flag` — при выставленном флаге отмены прогон
-  завершается `Err(STOP_MESSAGE)` и ни один файл не копируется.
+  `reporter_is_silent_without_progress_bar` — `Reporter` sends `Progress::Step`
+  only when the progress bar is enabled;
+- `run_sync_emits_steps_only_with_progress_bar` — an end-to-end run over two
+  temporary local directories: three progress steps with a correct `total`, zero
+  steps with the progress bar off, the files actually copied;
+- `run_sync_stops_on_cancel_flag` — with the cancellation flag raised the run
+  ends with `Err(STOP_MESSAGE)` and no file is copied.
 
-Модульные тесты в `src/storage.rs` (тоже на временных директориях):
+Unit tests in `src/storage.rs` (also on temporary directories):
 
-- `migrate_legacy_copies_old_file` — старый `tasks.json` копируется в новую
-  директорию, оригинал сохраняется;
-- `migrate_legacy_keeps_existing_new_file` — если новый файл уже есть,
-  миграция не перезаписывает его;
-- `migrate_legacy_without_old_file_creates_nothing` — без старого файла
-  ничего не создаётся.
+- `migrate_legacy_copies_old_file` — the old `tasks.json` is copied into the new
+  directory, the original is kept;
+- `migrate_legacy_keeps_existing_new_file` — if the new file already exists, the
+  migration does not overwrite it;
+- `migrate_legacy_without_old_file_creates_nothing` — without an old file nothing
+  is created.
 
-Модульные тесты в `src/models.rs` (расписание и совместимость `tasks.json`):
+Unit tests in `src/models.rs` (the schedule and `tasks.json` compatibility):
 
-- `old_tasks_json_without_schedule_loads_disabled` — файл без поля `schedule`
-  читается, расписание выключено;
-- `schedule_v02_fields_default_to_previous_behaviour` — расписание из файла
-  версии 0.2 (без `on_missed`, `on_busy`, повторов) получает значения по
-  умолчанию, совпадающие с поведением 0.2;
-- `task_without_last_run_fields_loads_empty` — задание без `last_run`,
-  `last_ok`, `last_summary` читается (поля `None`) и корректно проходит
-  serde-раундtrip с заполненными полями;
-- `schedule_roundtrip_keeps_fields` — serde-раундtrip всех полей, включая
-  новые политики;
-- `schedule_validates_time_and_days` — время `25:70`, пустой список дней и
-  нулевой интервал отклоняются, выключенное расписание не проверяется;
-- `validate_rejects_bad_retry_settings` — больше `MAX_RETRIES` повторов и
-  пауза 0 (или больше суток) отклоняются;
+- `old_tasks_json_without_schedule_loads_disabled` — a file without the `schedule`
+  field loads, the schedule is disabled;
+- `schedule_v02_fields_default_to_previous_behaviour` — a schedule from a 0.2 file
+  (no `on_missed`, `on_busy`, retries) gets defaults matching 0.2 behaviour;
+- `task_without_last_run_fields_loads_empty` — a job without `last_run`,
+  `last_ok`, `last_summary` loads (the fields are `None`) and passes a serde
+  roundtrip with them filled;
+- `schedule_roundtrip_keeps_fields` — a serde roundtrip of every field, including
+  the new policies;
+- `schedule_validates_time_and_days` — a `25:70` time, an empty weekday list and a
+  zero interval are rejected, a disabled schedule is not validated;
+- `validate_rejects_bad_retry_settings` — more than `MAX_RETRIES` retries and a
+  pause of 0 (or more than a day) are rejected;
 - `daily_next_run_is_tomorrow_when_time_passed`,
   `weekly_next_run_skips_unselected_days`,
-  `interval_next_run_and_disabled_schedule` — расчёт ближайшего запуска
-  (опорная дата 28.11.2026 — суббота);
+  `interval_next_run_and_disabled_schedule` — computing the nearest start (the
+  reference date 28.11.2026 is a Saturday);
 - `missed_slot_finds_past_daily_time_only_once`,
-  `missed_slot_for_weekly_and_interval` — поиск пропущенного момента:
-  «догонять» только если задание не выполнялось позже слота, интервал
-  догоняется лишь после первого запуска;
-- `retry_plan_respects_attempt_and_pause` — повтор только для включённого
-  расписания, нумерация попыток с 1, попытка больше `retries` отклоняется.
+  `missed_slot_for_weekly_and_interval` — finding a missed moment: “catch up” only
+  if the job did not run after the slot, an interval catches up only after its
+  first run;
+- `retry_plan_respects_attempt_and_pause` — a retry only for an enabled schedule,
+  attempts numbered from 1, an attempt greater than `retries` is rejected.
 
-Тест в `src/autostart.rs` проверяет только формат команды автозапуска (кавычки
-и абсолютный путь): реестр из тестов не изменяется.
+The test in `src/autostart.rs` checks only the autostart command format (quotes
+and the absolute path): the registry is not modified from tests.
 
-Ручная проверка трея и автозапуска (`cargo run`): крестик прячет окно, значок
-остаётся; «Открыть» возвращает окно, «Выйти» завершает процесс
-(`Get-Process backup_scheduler` пустой); переключатель «Автозагрузка»
-соответствует `reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v BackupScheduler`.
+Manual check of the tray and autostart (`cargo run`): the cross hides the window,
+the icon stays; “Open” brings the window back, “Exit” terminates the process
+(`Get-Process backup_scheduler` is empty); the “Autostart” switch matches
+`reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v BackupScheduler`.
 
-Реальный `%APPDATA%` тестами не трогается: проверяется чистая функция
-`migrate_legacy(legacy, target)`.
+The real `%APPDATA%` is never touched by tests: the pure function
+`migrate_legacy(legacy, target)` is what is verified.
 
-Модульные тесты в `src/cli.rs` — хелпер `cmd(&[аргументы], stdin)` прогоняет
-команду через тот же `cli::run_with`, что и `bsctl.exe`, и возвращает код выхода,
-stdout и stderr (реальный процесс не спавнится: разбор и исполнение — чистые
-функции):
+Unit tests in `src/cli.rs` — the `cmd(&[arguments], stdin)` helper runs a command
+through the same `cli::run_with` as `bsctl.exe` and returns the exit code, stdout
+and stderr (no real process is spawned: parsing and execution are pure functions):
 
 - `parse_reads_commands_in_both_spellings`, `parse_rejects_bad_arguments` —
-  разбор всех команд, русских алиасов и ошибок (лишний аргумент, не-UUID,
-  `--id` вместе с `--name`);
+  parsing all commands and errors (an extra argument, a non-UUID, `--id` together
+  with `--name`);
 - `help_and_version_are_printable`, `bad_arguments_print_help_and_usage_code` —
-  справка влезает в консоль, неверные аргументы печатают её и возвращают код 2;
+  the help fits into a console, bad arguments print it and return code 2;
 - `add_then_list_hides_password`, `add_rejects_unknown_field_and_invalid_task` —
-  создание задания из JSON, `"password":"***"` в выводе, отказ на неизвестное
-  поле и на невалидное задание (файл при отказе не меняется);
-- `payload_with_utf8_bom_is_accepted` — JSON с признаком кодировки UTF-8 (именно
-  такой пишет PowerShell 5.1) принимается, а не превращается в
-  «expected value at line 1 column 1»;
+  creating a job from JSON, `"password":"***"` in the output, refusal on an
+  unknown field and on an invalid job (the file is unchanged after a refusal);
+- `payload_with_utf8_bom_is_accepted` — JSON with a UTF-8 byte-order mark (exactly
+  what PowerShell 5.1 writes) is accepted rather than turned into
+  “expected value at line 1 column 1”;
 - `edit_merges_patch_by_keys`, `edit_refuses_other_id_and_unknown_name`,
-  `rm_removes_and_reports` — правка накладкой только по ключам верхнего уровня,
-  `id` изменению не подлежит, удаление и повторное удаление;
-- `ambiguous_name_is_reported` — имя, подходящее нескольким заданиям, это ошибка,
-  а не угадывание (сравнение названий юникодное, а не ASCII);
-- `password_from_stdin_requires_file_and_is_applied` — пароль из stdin
-  принимается только вместе с `--file` (без него stdin занят JSON) и не попадает
-  в вывод;
+  `rm_removes_and_reports` — editing by an overlay of top-level keys only, `id`
+  cannot be changed, deletion and deleting twice;
+- `ambiguous_name_is_reported` — a name matching several jobs is an error, not a
+  guess (name comparison is Unicode, not ASCII);
+- `password_from_stdin_requires_file_and_is_applied` — a stdin password is
+  accepted only together with `--file` (otherwise stdin is busy with the JSON) and
+  does not leak into the output;
 - `status_and_stop_report_reality`, `run_refuses_when_run_is_active_elsewhere`,
-  `unknown_task_is_usage_error_for_every_command` — состояние прогона, отказ
-  запускать задание, которое уже выполняется в другом процессе, и единый текст
-  ошибки для неизвестного задания.
+  `unknown_task_is_usage_error_for_every_command` — the run state, refusing to
+  start a job already running in another process, and one error text for an
+  unknown job.
 
-Модульные тесты в `src/runs.rs`: раундtrip записи и чтение «неполного» JSON из
-другой версии значениями по умолчанию; свежесть heartbeat решает, активен ли
-прогон; история укорачивается до `MAX_HISTORY`, активный прогон сохраняется;
-`request_stop` → `stop_requested` → `clear_stop` работают через файл-маркер в
-`stops\`; `save`/`load` — под директорией данных из `storage`.
+Unit tests in `src/runs.rs`: a record roundtrip and reading a “partial” JSON from
+another version with defaults; heartbeat freshness decides whether a run is
+active; the history is trimmed to `MAX_HISTORY` while an active run is kept;
+`request_stop` → `stop_requested` → `clear_stop` work through the marker file in
+`stops\`; `save`/`load` live under the data directory from `storage`.
 
-Модульные тесты в `src/ipc.rs`: занятый замок второму захвату не отдаётся,
-освобождённый — отдаётся, а `acquire_with_retry` на занятом возвращает ошибку с
-именем файла вместо тихого успеха.
+Unit tests in `src/ipc.rs`: a held lock is not granted to a second acquirer, a
+released one is, and `acquire_with_retry` on a held one returns an error naming
+the file instead of a silent success.
 
-Тесты, которые трогают файлы данных, идут **в один поток**
-(`.cargo\config.toml` → `RUST_TEST_THREADS = "1"`): временная директория
-подключается переменной окружения `BACKUP_SCHEDULER_DATA_DIR`
-(`storage::tests::temp_data` держит её вместе с глобальным замком до конца
-теста), а переменная окружения одна на процесс — в параллели тесты снимали бы её
-друг у друга, и соседний тест работал бы то с живой `%APPDATA%`, то с чужой
-временной директорией.
+Tests that touch the data files run **in a single thread**
+(`.cargo\config.toml` → `RUST_TEST_THREADS = "1"`): the temporary directory is
+attached through the `BACKUP_SCHEDULER_DATA_DIR` environment variable
+(`storage::tests::temp_data` keeps it together with the global lock until the end
+of the test), and an environment variable is shared by the whole process — in
+parallel the tests would take it from each other, and a neighbouring test would
+work sometimes with the live `%APPDATA%`, sometimes with someone else's temporary
+directory.
 
-## Конвенции
+## Conventions
 
-- Комментарии в коде — на английском (их читает тот, кто правит код); строки
-  интерфейса — только через каталог `src\lang.rs` (канон `RU`, перевод `EN`).
-- `snake_case` функции, `PascalCase` типы; публичные элементы — с `///`.
-- Ошибки движка — человекочитаемые `String` с контекстом операции.
-- В egui 0.29 нет `TabPanel` (перенесён в `egui_dock`) — вкладки собираются
-  вручную: `ui.selectable_value(&mut self.tab, Tab::X, заголовок)` и `match`.
-- Долгие вычисления и ввод-вывод — вне потока UI; в поток UI только
-  `mpsc`-события + `ctx.request_repaint()`.
+- Code comments are in English (their reader is the person editing the code);
+  interface strings go only through the `src\lang.rs` catalog (the canonical `RU`,
+  the translation `EN`), and documentation in `*.md` is English too — see the
+  “Languages in the repository” section of `AGENTS.md`. The user-facing text of the
+  installer and `EULA.txt` remains Russian.
+- `snake_case` functions, `PascalCase` types; public items carry `///`.
+- Engine errors are human-readable `String`s with the operation's context.
+- egui 0.29 has no `TabPanel` (it moved to `egui_dock`) — the tabs are assembled
+  by hand: `ui.selectable_value(&mut self.tab, Tab::X, caption)` and a `match`.
+- Long computations and I/O stay off the UI thread; into the UI thread only
+  `mpsc` events + `ctx.request_repaint()`.

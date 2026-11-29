@@ -1,645 +1,655 @@
-# Planned — план развития Backup Scheduler
+# Planned — the development plan of Backup Scheduler
 
-Список запланированных доработок. Отмечай `[x]` выполненное.
+The list of planned improvements. Mark completed ones with `[x]`.
 
-- [x] **Разрешить только один экземпляр приложения** — готово (v0.4)
-      `src\single_instance.rs`: захват именованного мьютекса Windows
-      (`CreateMutexW`, имя `Local\BackupScheduler.SingleInstance`) — самая первая
-      операция `main`. Повторный запуск дубль не создаёт: он показывает окно
-      уже работающего процесса (в том числе спрятанное в трей), а если окно ещё
-      не создано — короткое сообщение `MessageBoxW`; завершается кодом 0.
-      Иначе два процесса писали бы в один `tasks.json` и удваивали прогоны по
-      расписанию. Тесты: повторный захват имени отказывает, после освобождения
-      проходит снова.
+- [x] **Allow only one instance of the application** — done (v0.4)
+      `src\single_instance.rs`: taking a named Windows mutex (`CreateMutexW`,
+      the name `Local\BackupScheduler.SingleInstance`) — the very first operation
+      of `main`. A repeated start does not create a duplicate: it shows the
+      window of the already running process (including one hidden in the tray),
+      and if the window does not exist yet — a short `MessageBoxW` message; the
+      process exits with code 0. Otherwise two processes would write to one
+      `tasks.json` and double the scheduled runs. Tests: taking the name again is
+      refused, after releasing it the acquisition succeeds again.
 
-- [x] **Автозагрузка приложения** — готово (v0.2)
-      переключатель «Автозагрузка» в шапке окна: `src\autostart.rs` пишет/удаляет
-      значение `BackupScheduler` в `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
-      через `reg.exe` (CREATE_NO_WINDOW), состояние читается при старте.
-      Установочная задача `autostart` (`installer\backup_scheduler.iss`,
-      корень `HKA`) осталась как есть — для режима «для всех» она пишет HKLM.
+- [x] **Application autostart** — done (v0.2)
+      the "Autostart" switch in the window header: `src\autostart.rs`
+      writes/removes the `BackupScheduler` value in
+      `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` through `reg.exe`
+      (CREATE_NO_WINDOW), the state is read at startup. The installer task
+      `autostart` (`installer\backup_scheduler.iss`, root `HKA`) stayed as is —
+      for the "for all users" mode it writes HKLM.
 
-- [x] **Доработать форму задания: расписание запуска** — готово (v0.2)
-      модель: `Schedule` / `ScheduleKind` (`src\models.rs`) — ежедневно в ЧЧ:ММ,
-      каждые N минут, по выбранным дням недели в ЧЧ:ММ; поле `Task::schedule`
-      с `#[serde(default)]` (старые `tasks.json` читаются без изменений).
-      Форма — `TaskDraft::schedule_ui` (`src\draft.rs`) с валидацией
-      (`Schedule::validate`). Исполнение — отдельный поток
-      (`app::spawn_scheduler`, тик 20 с), который сам запускает прогон,
-      поэтому автозапуск работает и со свёрнутым в трей окном; повторный
-      прогон того же задания не запускается. В таблице — подпись расписания
-      и время следующего запуска.
+- [x] **Improve the job form: a run schedule** — done (v0.2)
+      the model: `Schedule` / `ScheduleKind` (`src\models.rs`) — daily at HH:MM,
+      every N minutes, on the selected weekdays at HH:MM; the `Task::schedule`
+      field with `#[serde(default)]` (old `tasks.json` files load unchanged). The
+      form — `TaskDraft::schedule_ui` (`src\draft.rs`) with validation
+      (`Schedule::validate`). Execution — a separate thread
+      (`app::spawn_scheduler`, a 20 s tick) that starts the run itself, so the
+      schedule works even with the window minimized to the tray; the same job is
+      not started twice. The table shows the schedule caption and the time of the
+      next run.
 
-- [x] **Сворачивать приложение в трей** — готово (v0.2)
-      крейт `tray-icon = "0.27"` (работает с eframe 0.29, событийный цикл
-      winit на главном потоке). Крестик окна отменяет закрытие
-      (`ViewportCommand::CancelClose`) и прячет окно (`Visible(false)`);
-      меню значка: «Открыть Backup Scheduler» / «Выйти». События меню читает
-      отдельный поток с блокирующим `recv()` — «Выйти» отвечает и при
-      скрытом окне. Значок рисуется программно (`tray_image`), своего `.ico`
-      в репозитории нет.
+- [x] **Minimize the application to the tray** — done (v0.2)
+      the `tray-icon = "0.27"` crate (works with eframe 0.29, the winit event
+      loop on the main thread). The window cross cancels closing
+      (`ViewportCommand::CancelClose`) and hides the window (`Visible(false)`);
+      the icon menu: "Open Backup Scheduler" / "Exit". Menu events are read by a
+      separate thread with a blocking `recv()` — "Exit" answers even with a
+      hidden window. The icon is drawn programmatically (`tray_image`), the
+      repository has no `.ico` of its own.
 
-- [x] **Раздел «О программе»** — готово (v0.2)
-      кнопка «ℹ О программе» в шапке → окно с версией
-      (`env!("CARGO_PKG_VERSION")`), автором (`CARGO_PKG_AUTHORS`:
-      arthur@osipyan.ru), указанием соавторства AI-ассистента (с v0.3 —
-      модель Qwen 3.8 Flash Next), лицензией и путём к `tasks.json`. В `.iss`
-      добавлены `AppPublisher`, `AppPublisherURL` (mailto) и страница лицензии
-      (с v0.3 — `LicenseFile=..\EULA.txt`, русский текст с встроенным MIT).
-      Директиву `AboutUrl` установщик этой версии не поддерживает.
+- [x] **The "About" section** — done (v0.2)
+      the "ℹ About" button in the header → a window with the version
+      (`env!("CARGO_PKG_VERSION")`), the author (`CARGO_PKG_AUTHORS`:
+      arthur@osipyan.ru), the mention of the AI assistant as co-author (since
+      v0.3 — the Qwen 3.8 Flash Next model), the license and the path to
+      `tasks.json`. `.iss` gained `AppPublisher`, `AppPublisherURL` (mailto) and
+      a license page (since v0.3 — `LicenseFile=..\EULA.txt`, a Russian text with
+      the embedded MIT). This installer version does not support the `AboutUrl`
+      directive.
 
-## Планы на v0.3
+## Plans for v0.3
 
-- [x] **Горизонтальная прокрутка таблицы заданий** — на узком окне недоступна
-      кнопка запуска — готово (v0.3)
-      `tasks_table` (`src\app.rs`) рисует `egui::Grid` из 7 колонок
-      (название, источник, назначение, алгоритм, статус, последний запуск,
-      действия) внутри `egui::ScrollArea::vertical()`: горизонтального скролла
-      нет, а длинные пути источника/назначения раскладывают таблицу шире
-      окна — колонка «Действия» («▶ Запустить» / «⏹ Остановить», «✏», «🗑»)
-      уходит за правый край и кнопка недоступна.
-      Что сделать:
-      1) обернуть таблицу в `egui::ScrollArea::both()` (он даёт и вертикаль)
-         с фиксированным `id`, чтобы позиция скролла жила между кадрами;
-      2) ограничить ширину текстовых колонок (обрезка по `max_width` +
-         полный путь в `on_hover_text`), иначе горизонтальный скролл
-         появляется постоянно;
-      3) колонку «Действия» фиксировать по ширине (`set_min_width`),
-         как уже сделано для колонки статуса;
-      4) после этого можно понизить `with_min_inner_size` в `src\main.rs`
-         (сейчас 940×560) примерно до 720 px.
-      Проверка: сжать окно до минимума — «▶ Запустить» и «🗑» должны
-      доставаться горизонтальным скроллом; колонка заголовков не «разъезжается».
-      Сделано: `tasks_table` обёрнута в `ScrollArea::both().id_salt("tasks_scroll")`,
-      текстовые колонки ограничены и обрезаются с подсказкой, «Действия»
-      зафиксированы; `with_min_inner_size` в `main.rs` снижен до 760×540.
+- [x] **Horizontal scrolling of the job table** — on a narrow window the run
+      button was unreachable — done (v0.3)
+      `tasks_table` (`src\app.rs`) drew an `egui::Grid` of 7 columns (name,
+      source, destination, algorithm, status, last run, actions) inside
+      `egui::ScrollArea::vertical()`: there was no horizontal scroll, and long
+      source/destination paths spread the table wider than the window — the
+      "Actions" column ("▶ Run" / "⏹ Stop", "✏", "🗑") went past the right edge
+      and the button was unreachable. What to do:
+      1) wrap the table in `egui::ScrollArea::both()` (it gives the vertical
+         scroll too) with a fixed `id` so the scroll position survives between
+         frames;
+      2) limit the width of the text columns (truncation by `max_width` + the
+         full path in `on_hover_text`), otherwise the horizontal scroll appears
+         permanently;
+      3) fix the width of the "Actions" column (`set_min_width`), as the status
+         column already was;
+      4) afterwards `with_min_inner_size` in `src\main.rs` (then 940×560) can be
+         lowered to about 720 px.
+      Check: shrink the window to the minimum — "▶ Run" and "🗑" must be
+      reachable by horizontal scrolling; the header column must not "slide
+      apart". Done: `tasks_table` is wrapped in
+      `ScrollArea::both().id_salt("tasks_scroll")`, the text columns are limited
+      and truncated with a tooltip, "Actions" is fixed; `with_min_inner_size` in
+      `main.rs` was lowered to 760×540.
 
-- [x] **Дата последнего запуска: показывать дату и не терять её при перезапуске** —
-      готово (v0.3)
-      Две стороны одной колонки «Последний запуск»:
-      а) формат — `TaskStatus::now()` (`src\app.rs`) отдаёт только время
-         `%H:%M:%S`, поэтому даты в таблице нет вообще («14:05:32» вместо
-         «28.11.2026 14:05»); для заданий с расписанием «раз в неделю»
-         это неинформативно;
-      б) сохранение — колонка читается из `BackupApp::statuses`
-         (`HashMap<Uuid, TaskStatus>`), а это состояние только для UI и только
-         в памяти, в `tasks.json` не попадает. После закрытия приложения дата,
-         статус («✔ Готово» / «✖ Ошибка») и итог (`last_summary`) теряются,
-         в таблице снова «— не запускалось» — тем более обидно для заданий,
-         которые гоняет планировщик в трее.
-      Что сделать:
-      1) завести в `Task` (`src\models.rs`) поля `last_run: Option<String>`,
-         `last_ok: Option<bool>`, `last_summary: Option<String>` — обязательно
-         с `#[serde(default)]`, чтобы старые `tasks.json` читались без
-         изменений; в `last_run` хранить полную дату и время
-         (`%d.%m.%Y %H:%M`), для отображения можно оставить `TaskStatus::now()`
-         как есть, но писать в файл именно дату;
-      2) обновлять эти поля в момент старта (`mark_started`) и по
-         `Progress::Done` в `process_events`, после чего вызывать `persist()` —
-         иначе запись живёт только до следующей правки задания;
-      3) при старте приложения (`BackupApp::new`) инициализировать
-         `statuses` из этих полей (признаки `running`/`done` при этом остаются
-         пустыми — прогона ведь нет), либо вообще читать колонку из `Task`;
-      4) важно: `apply_draft` заменяет задание целиком результатом
-         `TaskDraft::build`, поэтому новые поля нужно переносить из
-         существующего задания (в форму задания они не входят);
-      5) тест serde-раундtripа с новыми полями + чтение «старого» JSON без них.
-      Проверка: выполнить задание, закрыть и снова открыть приложение —
-      дата, статус и итог сохранены; в колонке виден день, месяц и время.
+- [x] **Last run date: show the date and do not lose it on restart** — done (v0.3)
+      Two sides of the same "Last run" column:
+      a) the format — `TaskStatus::now()` (`src\app.rs`) returned only the time
+         `%H:%M:%S`, so the table had no date at all ("14:05:32" instead of
+         "28.11.2026 14:05"); for jobs scheduled "once a week" that is useless;
+      b) persistence — the column was read from `BackupApp::statuses`
+         (`HashMap<Uuid, TaskStatus>`), which is UI-only, in-memory state that
+         never reaches `tasks.json`. After closing the application the date, the
+         status ("✔ Done" / "✖ Error") and the outcome (`last_summary`) were
+         lost, and the table again said "— never run" — especially annoying for
+         jobs the scheduler runs in the tray.
+      What to do:
+      1) add to `Task` (`src\models.rs`) the fields `last_run: Option<String>`,
+         `last_ok: Option<bool>`, `last_summary: Option<String>` — always with
+         `#[serde(default)]` so old `tasks.json` files keep loading; store the
+         full date and time in `last_run` (`%d.%m.%Y %H:%M`), for display
+         `TaskStatus::now()` may stay as is, but the file must get the date;
+      2) update these fields at the start (`mark_started`) and on
+         `Progress::Done` in `process_events`, then call `persist()` — otherwise
+         the record lives only until the next job edit;
+      3) at application start (`BackupApp::new`) initialize `statuses` from these
+         fields (the `running`/`done` flags stay empty — there is no run), or
+         read the column straight from `Task`;
+      4) important: `apply_draft` replaces the job wholesale with the result of
+         `TaskDraft::build`, so the new fields must be carried over from the
+         existing job (they are not part of the job form);
+      5) a test of the serde roundtrip with the new fields + reading an "old"
+         JSON without them.
+      Check: run a job, close and reopen the application — the date, status and
+      outcome are saved; the column shows the day, the month and the time.
 
-- [x] **Пользовательское соглашение (EULA) на русском: «как есть», бесплатно,
-      автор не отвечает за сохранность данных**
-      Сейчас юридическая часть — это только `LICENSE` (MIT, английский текст):
-      в нём уже есть «AS IS» и отказ от ответственности, но пользователь
-      русскоязычного установщика видит английскую страницу лицензии, а в
-      README («## Лицензия») и в окне «О программе» (`app::about_window`) —
-      вообще одна строка «MIT». Для программы, которая копирует и удаляет
-      файлы, это мало.
-      Что сделать:
-      1) текст-шаблон `EULA.txt` (или `Docs/EULA.md`) на русском: приложение
-         распространяется **безвозмездно**; предоставляется **«как есть»**,
-         без каких-либо гарантий, в том числе пригодности для резервного
-         копирования; автор **не несёт ответственности** за утрату, порчу или
-         недоступность данных пользователя, возникшие из-за работы программы
-         или её использования; пользователь сам отвечает за выбор источника и
-         назначения и проверяет настройки задания. Отдельно перечислить
-         «опасные» места продукта: алгоритм 1 («Очистить и скопировать»)
-         стирает содержимое **назначения**, работа идёт по FTP/SMB (доступ
-         может оказаться чужой директорией), задание может запускаться
-         автоматически по расписанию без участия пользователя;
-      2) не противоречить MIT: он разрешает любому «копировать, изменять и
-         продавать» копии, поэтому формулировка про бесплатность должна быть
-         заявлением о том, что **автор** распространяет программу бесплатно
-         (и что платная перепродажа не согласована с автором), а не запретом —
-         иначе документ расходится с лицензией. Если нужен именно запрет
-         коммерческого использования, это смена лицензии: `LICENSE`,
-         `license = "MIT"` в `Cargo.toml`, README, `CARGO_PKG_LICENSE`
-         в окне «О программе» — тогда менять всё сразу;
-      3) подключить к установщику: `LicenseFile=..\LICENSE` в
-         `installer\backup_scheduler.iss` дополнить русским текстом
-         (Inno Setup подхватывает несколько файлов по маске, например
-         `LicenseFile=..\legal\*.txt` — проверить на сборке; если не
-         подходит, склеить MIT + EULA в один файл). Сам `.txt` сохранить в
-         UTF-8 **с BOM**, иначе в мастере установки кириллица превратится в
-         «кракозябры» (то же правило, что и для `.iss` в `AGENTS.md`);
-         `AppId` при этом не трогать;
-      4) отразить в интерфейсе и документации: в окне «О программе» вместо
-         голого «Лицензия: MIT» — строка вида «Лицензия MIT — бесплатно, без
-         гарантий; автор не отвечает за сохранность данных» + путь к файлу
-         соглашения (или кнопка «Текст соглашения»), в README раздел
-         «Лицензия» продублировать русским кратким пересказом со ссылкой,
-         при наличии сайта — отдельная страница соглашения
-         (папка `website\` уже есть, пока не в репозитории);
-      5) дату/версию соглашения указать в самом файле, чтобы можно было
-         обновлять.
-      Проверка: пересобрать инсталлятор (`installer\build.ps1`) и в мастере
-      установки прочитать страницу лицензии — русский текст читаем, MIT
-      присутствует; проверить, что тихая установка по-прежнему проходит.
-      Примечание: текст — шаблон «как есть», финальную редакцию автору стоит
-      вычитать самостоятельно (юридической консультацией это не является).
+- [x] **An end-user agreement (EULA) in Russian: "as is", free of charge, the
+      author is not responsible for data safety**
+      At the time the legal part was only `LICENSE` (MIT, English text): it
+      already has "AS IS" and a disclaimer, but a user of a Russian installer saw
+      an English license page, while the README ("## License") and the "About"
+      window (`app::about_window`) said nothing but "MIT". For a program that
+      copies and deletes files, that is little. What to do:
+      1) a template text `EULA.txt` (or `Docs/EULA.md`) in Russian: the
+         application is distributed **free of charge**; it is provided **"as
+         is"**, without any warranty, including fitness for backup purposes; the
+         author **is not liable** for loss, corruption or unavailability of the
+         user's data caused by the program or its use; the user is responsible for
+         choosing the source and the destination and for checking the job
+         settings. List the "dangerous" places of the product separately:
+         algorithm 1 ("Clean and copy") wipes the **destination**, the work goes
+         over FTP/SMB (the target may turn out to be someone else's directory),
+         and a job can start automatically on a schedule without the user;
+      2) do not contradict MIT: it allows anyone to "copy, modify and sell"
+         copies, so the wording about being free must be a statement that the
+         **author** distributes the program free of charge (and that paid
+         resale is not agreed with the author), not a prohibition — otherwise the
+         document diverges from the license. If an actual ban on commercial use
+         is needed, that is a license change: `LICENSE`, `license = "MIT"` in
+         `Cargo.toml`, the README, `CARGO_PKG_LICENSE` in the "About" window —
+         then change all of it at once;
+      3) wire it into the installer: `LicenseFile=..\LICENSE` in
+         `installer\backup_scheduler.iss` extended with the Russian text (Inno
+         Setup picks up several files by a mask, for example
+         `LicenseFile=..\legal\*.txt` — verify while building; if it does not
+         work, glue MIT + EULA into one file). Save the `.txt` as UTF-8 **with
+         BOM**, otherwise the setup wizard turns the Cyrillic into mojibake (the
+         same rule as for the `.iss` in `AGENTS.md`); do not touch `AppId`;
+      4) reflect it in the interface and the documentation: in the "About" window,
+         instead of a bare "License: MIT" — a line like "MIT license — free, no
+         warranty; the author is not liable for data safety" + the path to the
+         agreement file (or a "Agreement text" button), duplicate the README
+         "License" section with a short Russian retelling and a link, and with a
+         site available — a separate agreement page (the `website\` folder already
+         exists, then not yet in the repository);
+      5) state the date/version of the agreement inside the file so it can be
+         updated.
+      Check: rebuild the installer (`installer\build.ps1`) and read the license
+      page in the wizard — the Russian text is readable, MIT is present; verify
+      that the quiet installation still works. Note: the text is an "as is"
+      template, the author should read the final wording personally (this is not
+      legal advice).
 
-- [x] **HTML-версия сайта с описанием возможностей и кнопкой скачивания**
-      Директория `website\` есть, но в ней пока только `media\add_new_task.webp`
-      и `media\main_windows.webp` — самой страницы нет, и папка не отслеживается
-      git (`?? website/`).
-      Что сделать:
-      1) `website\index.html` на русском, один файл без внешних зависимостей
-         (шрифты — системные Segoe UI, иконки — юникод, как в интерфейсе):
-         заголовок + краткое позиционирование, блок «Возможности» по факту
-         продукта — источник и назначение локальная папка / FTP / Samba(SMB),
-         три алгоритма синхронизации («Очистить и скопировать», «Перезаписать»,
-         «Дополнить с версиями»), расписание (ежедневно / интервал / дни недели)
-         и работа по расписанию со свёрнутым в трей окном, автозагрузка при
-         входе в Windows, остановка прогона, подробный лог и прогресс-бар,
-         хранение заданий в `%APPDATA%\BackupScheduler`;
-      2) секции: скриншоты из `media\` (оба `.webp`, с `alt`-текстами и
-         `loading="lazy"`), «Как установить» (тихая и обычная установка, режимы
-         «для всех» / «только для меня»), «Безопасность и данные» (программа
-         копирует и удаляет файлы в назначении — сверять настройки; ссылка на
-         соглашение из пункта про EULA), «Частые вопросы», «Контакты»
-         (`arthur@osipyan.ru`);
-      3) кнопка «Скачать» — на реальный артефакт: `dist\` в `.gitignore`,
-         поэтому бинарник надо где-то размещать (GitHub Releases / любой
-         статический хостинг). Ссылку делать стабильной, вида
-         `.../releases/latest/download/BackupScheduler-setup.exe`, иначе её
-         придётся править перед каждым релизом; предусмотреть вторую ссылку на
-         portable-архив (`-portable-x64.zip`);
-      4) версию в тексте не хардкодить: либо обновлять при сборке (в
-         `installer\build.ps1` версия уже читается из `Cargo.toml` — можно
-         подставлять в шаблон страницы тем же прогоном), либо написать
-         «последняя версия» и полагаться на `latest`;
-      5) `website\` включить в репозиторий; кодировка UTF-8 +
-         `<meta charset="utf-8">`, `lang="ru"`, `<title>` и `og:image` с
-         `media\main_windows.webp`, адаптивная вёрстка, поддержка
-         `prefers-color-scheme`;
-      6) **`llms.txt` в корне сайта** (значит `website\llms.txt`, отдаётся по
-         адресу `https://…/llms.txt`; не вложенный файл и не `docs/llms.txt`):
-         это Markdown-файл по конвенции `llms.txt`, который LLM-краулеры и
-         агенты читают первым, чтобы понять, что за продукт и где его брать.
-         Структура по конвенции: одна `# Backup Scheduler`, затем `> ` —
-         однострочное резюме, далее короткий текст «что это и чем полезно»,
-         потом разделы `## ` со списком ссылок вида
-         `- [Название](URL): пояснение`.
-         Содержание под наш продукт: Windows-приложение для резервного
-         копирования директорий; чем полезно — автономные бэкапы по расписанию
-         без участия пользователя (в том числе со свёрнутым в трей окном и
-         с автозагрузкой), источник и назначение — локальная папка / FTP /
-         Samba(SMB), три алгоритма синхронизации (в т.ч. версионирование вместо
-         перезаписи), остановка прогона, подробный лог; распространяется
-         бесплатно под MIT, работает офлайн, без аккаунта и телеметрии.
-         Ссылки (только **абсолютные** URL — относительные из сырого текста
-         бот разрешает ненадёжно): **страница скачивания** (или якорь
-         `#download` на `index.html`, в зависимости от выбранной структуры),
-         прямые ссылки на установщик и portable-архив (стабильные, как в
-         п. 3), `Docs\user-guide.md`/руководство, текст соглашения (пункт про
-         EULA), страница релизов, контакты автора.
-         Держать кратким (порядка десятка строк): смысл конвенции — уместить
-         самое важное в лимит токенов, длинная простыня ей противоречит.
-         Файл — UTF-8 **без BOM** (в отличие от `.iss`, где BOM обязателен для
-         Inno Setup), отдавать с `charset=utf-8`.
-         Честная оговорка: `llms.txt` — добровольная конвенция, её поддерживают
-         не все краулеры, и на ранжирование в обычном поиске она не влияет —
-         это удобство для ИИ-агентов, а не канал трафика; при желании можно
-         добавить и `llms-full.txt` с полным текстом документации одним файлом.
-      7) по желанию — **Markdown-документ для ИИ** (`website\docs.md` или
-         `website\README.md`, ссылка на него из `llms.txt`): более полная, чем
-         `index.html`, машиночитаемая справка — точные правила трёх алгоритмов
-         (что и где удаляется, формат версий вида `имя~1.ext`), требования к ОС
-         и правам (HKCU для автозагрузки, `%APPDATA%\BackupScheduler` для
-         заданий), формат `tasks.json` и его совместимость, типы расписания,
-         FAQ, лицензия и отказ от ответственности. **Важно: не вести второй
-         источник истины вручную** — генерировать этот файл из `README.md` и
-         `Docs\user-guide.md` (дописав шаг в `installer\build.ps1` либо отдельным
-         скриптом), иначе описание на сайте и в репозитории неизбежно
-         разъедутся; проверить, что хостинг отдаёт `.md` как текст
-         (`text/markdown`/`text/plain`), а не предлагает скачать или рендерит
-         сырой код.
-      Проверка: открыть `website\index.html` двойным щелчком — кириллица читаема,
-      оба скриншота показываются, вёрстка не ломается на узком экране, кнопка
-      «Скачать» ведёт на существующий файл (проверить и с `file://`, и после
-      выкладки на хостинг); после выкладки — `https://…/llms.txt` отвечает `200`
-      и отдаётся текстом, все ссылки в нём абсолютные и живые (особенно ссылка
-      скачивания), кириллица не побита; практичная проверка — дать любой
-      LLM-модели URL сайта и спросить «где скачать программу»: ответ должен
-      совпасть со ссылкой из `llms.txt`.
+- [x] **An HTML site version describing the features, with a download button**
+      The `website\` directory existed but held only
+      `media\add_new_task.webp` and `media\main_windows.webp` — there was no page
+      itself, and the folder was not tracked by git (`?? website/`).
+      What to do:
+      1) `website\index.html` in Russian, one file without external dependencies
+         (system Segoe UI fonts, unicode icons as in the interface): a heading + a
+         short positioning, a "Features" block matching the actual product — source
+         and destination being a local folder / FTP / Samba(SMB), the three sync
+         algorithms ("Clean and copy", "Overwrite", "Append with versions"), the
+         schedule (daily / interval / weekdays) and working on a schedule with the
+         window minimized to the tray, autostart at Windows sign-in, stopping a
+         run, a detailed log and a progress bar, jobs stored in
+         `%APPDATA%\BackupScheduler`;
+      2) sections: screenshots from `media\` (both `.webp`, with `alt` texts and
+         `loading="lazy"`), "How to install" (quiet and normal installation, the
+         "for all" / "only for me" modes), "Safety and data" (the program copies
+         and deletes files in the destination — check the settings; a link to the
+         agreement from the EULA item), "FAQ", "Contacts" (`arthur@osipyan.ru`);
+      3) the "Download" button — pointing at a real artifact: `dist\` is in
+         `.gitignore`, so the binary has to be hosted somewhere (GitHub Releases /
+         any static hosting). Make the link stable, of the form
+         `.../releases/latest/download/BackupScheduler-setup.exe`, otherwise it has
+         to be edited before every release; provide a second link to the portable
+         archive (`-portable-x64.zip`);
+      4) do not hardcode the version in the text: either update it during the build
+         (`installer\build.ps1` already reads the version from `Cargo.toml` — it can
+         substitute it into the page template in the same run), or write "the
+         latest version" and rely on `latest`;
+      5) put `website\` into the repository; the encoding is UTF-8 +
+         `<meta charset="utf-8">`, `lang="ru"`, a `<title>` and `og:image` from
+         `media\main_windows.webp`, responsive layout, `prefers-color-scheme`
+         support;
+      6) **`llms.txt` in the site root** (that is `website\llms.txt`, served at
+         `https://…/llms.txt`; not a nested file and not `docs/llms.txt`): a
+         Markdown file of the `llms.txt` convention, which LLM crawlers and agents
+         read first to understand what the product is and where to get it. The
+         structure per the convention: one `# Backup Scheduler`, then a `> ` — a
+         one-line summary, then a short "what it is and what it is good for" text,
+         then `## ` sections with a list of links of the form
+         `- [Name](URL): explanation`. Content for our product: a Windows
+         application for directory backups; what it is good for — unattended
+         backups on a schedule without the user (including with the window in the
+         tray and with autostart), source and destination being a local folder /
+         FTP / Samba(SMB), three sync algorithms (including versioning instead of
+         overwriting), stopping a run, a detailed log; distributed free under MIT,
+         works offline, without an account and telemetry. Links (only **absolute**
+         URLs — relative ones in raw text are resolved unreliably by bots): **the
+         download page** (or the `#download` anchor on `index.html`, depending on
+         the chosen structure), direct links to the installer and the portable
+         archive (stable, as in item 3), `Docs\user-guide.md`/the guide, the
+         agreement text (the EULA item), the releases page, the author's contacts.
+         Keep it short (about ten lines): the point of the convention is to fit the
+         most important into the token limit, a long wall contradicts it. The file
+         is UTF-8 **without BOM** (unlike the `.iss`, where a BOM is required for
+         Inno Setup), served with `charset=utf-8`. An honest caveat: `llms.txt` is
+         a voluntary convention, not every crawler supports it and it does not
+         affect ordinary search ranking — this is a convenience for AI agents, not a
+         traffic channel; if desired, also add an `llms-full.txt` with the full
+         documentation in one file.
 
-- [x] **Поправить указание AI-ассистента в «О программе»** — готово (v0.3)
-      Соавтором в интерфейсе и метаданных указана модель **Qwen 3.8 Flash Next**
-      (написание и версию подтверждает автор). Где изменено:
+      7) optionally — **a Markdown document for AI** (`website\docs.md` or
+         `website\README.md`, linked from `llms.txt`): a more complete,
+         machine-readable reference than `index.html` — the exact rules of the three
+         algorithms (what is deleted and where), the version format like
+         `name~1.ext`, the OS and permission requirements (HKCU for autostart,
+         `%APPDATA%\BackupScheduler` for jobs), the `tasks.json` format and its
+         compatibility, the schedule types, an FAQ, the license and the disclaimer.
+         **Important: do not maintain a second source of truth by hand** — generate
+         this file from `README.md` and `Docs\user-guide.md` (adding a step to
+         `installer\build.ps1` or a separate script), otherwise the description on
+         the site and in the repository will inevitably drift apart; check that the
+         hosting serves `.md` as text (`text/markdown`/`text/plain`) rather than
+         offering a download or rendering raw code.
+      Check: open `website\index.html` by double-click — the text is readable, both
+      screenshots show, the layout does not break on a narrow screen, the
+      "Download" button leads to an existing file (check both with `file://` and
+      after publishing); after publishing — `https://…/llms.txt` answers `200` and
+      is served as text, all links in it are absolute and live (especially the
+      download link), the encoding is not broken; a practical check — give any LLM
+      the site URL and ask "where to download the program": the answer must match
+      the link from `llms.txt`.
+
+- [x] **Fix the AI assistant credit in "About"** — done (v0.3)
+      The interface and the metadata credit the **Qwen 3.8 Flash Next** model as
+      co-author (the spelling and the version are confirmed by the author). What was
+      changed:
       1) `Cargo.toml` — `authors = ["Arthur Osipyan <arthur@osipyan.ru>",
-         "AI-ассистент на модели Qwen 3.8 Flash Next"]` (значение читается окном
-         «О программе» через `CARGO_PKG_AUTHORS`) и отдельная подпись
-         `Соавтор: ...` в `app::about_window`;
-      2) документация: `Docs\user-guide.md` (раздел про кнопку «ℹ О программе»)
-         и описание этого пункта выше; `README.md` не содержал упоминания;
-      3) `AppPublisher` в `installer\backup_scheduler.iss` **не** менялся —
-         издателем остаётся автор-человек;
-      4) история git: старые коммиты (например `053f20a`) содержат прежнюю
-         подпись. Удалённого репозитория нет (`git remote -v` пуст), переписывать
-         историю не стали — это сознательное решение;
-      5) релиз и инсталлятор пересобраны, новая подпись попала в артефакты
-         (`cargo build --release` + `installer\build.ps1 -SkipBuild -Zip`);
-         поиск `claude` по рабочим файлам больше ничего не находит.
-      Проверка: `cargo run` → «ℹ О программе» — указана модель Qwen;
-      `cargo test` (25 тестов) и `cargo clippy --all-targets` без замечаний.
+         "AI assistant on the Qwen 3.8 Flash Next model"]` (the value is read by the
+         "About" window through `CARGO_PKG_AUTHORS`) and a separate
+         `Co-author: ...` line in `app::about_window`;
+      2) documentation: `Docs\user-guide.md` (the section about the "ℹ About"
+         button) and the description of this item above; `README.md` contained no
+         mention;
+      3) `AppPublisher` in `installer\backup_scheduler.iss` was **not** changed —
+         the publisher remains the human author;
+      4) git history: older commits (for example `053f20a`) contain the previous
+         credit. There was no remote repository (`git remote -v` was empty), the
+         history was not rewritten — a deliberate decision;
+      5) the release and the installer were rebuilt, the new credit got into the
+         artifacts (`cargo build --release` + `installer\build.ps1 -SkipBuild -Zip`);
+         searching for `claude` across the working files finds nothing.
+      Check: `cargo run` → "ℹ About" — the Qwen model is credited; `cargo test`
+      (25 tests) and `cargo clippy --all-targets` without remarks.
 
-- [x] **Расширить настройки расписания в настройках задания**
-      (подпункты 1–3; условия запуска и несколько расписаний — см. «Остальное»)
-      Базовое расписание в форме задания уже есть (см. выполненный пункт v0.2):
+- [x] **Extend the schedule settings of a job**
+      (sub-items 1–3; run conditions and several schedules — see "Other")
+      The job form already has the basic schedule (see the completed v0.2 item):
       `Schedule { enabled, kind, time, interval_minutes, weekdays }`
-      (`src\models.rs:132`), редактор `TaskDraft::schedule_ui`
-      (`src\draft.rs:317`) + `build_schedule()` (`src\draft.rs:390`), подпись в
-      таблице — `short_label()` (`src\app.rs:637`). Не настраивается ровно то,
-      как планировщик ведёт себя в нестандартных ситуациях — это и добавить в
-      тот же блок формы:
-      1) **пропущенный запуск** (приложение было закрыто, ПК спал): сейчас
-         `next_run(now)` (`src\models.rs:213`) всегда считается от текущего
-         момента, поэтому просроченный запуск просто «сгорает»
-         (`Docs\architecture.md`, раздел про потоки). Добавить
-         `MissedRunPolicy { Skip, RunOnceOnStart }` — по умолчанию `Skip`,
-         чтобы не менять привычное поведение; «догнать» — ровно один прогон при
-         старте приложения, не пачкой за все пропуски;
-      2) **занято (прошлый прогон ещё идёт)**: сейчас зашито переносить
-         `next_due` на минуту (`src\app.rs:882-886`). Вынести в
-         `BusyPolicy { Postpone, Skip }` + (опционально) своё число минут переноса;
-      3) **повтор при ошибке**: сейчас `Done(Err)` только логируется, повторов
-         нет. Добавить `retries: u8` + `retry_after_minutes: u32` (0 — выключено,
-         это значение по умолчанию). **Важное ограничение реализации**:
-         `spawn_scheduler` не видит итог прогона — `Progress::Done` уходит в
-         UI-канал, а при скрытом окне `update()` не вызывается вообще
-         (`Docs\architecture.md`, пункт про невидимое окно). Значит учёт попыток
-         и решение о повторе должны жить в рабочем потоке прогона или в общем
-         снимке вида `Arc<Mutex<HashMap<Uuid, RunState>>>`, но не в
-         `process_events`;
-      4) **условия запуска** (полезно для ноутбуков, если решим делать): только
-         от сети, только при доступном назначении (пинг UNC/FTP) — иначе лишний
-         `Done(Err)` в логе;
-      5) **несколько расписаний у одного задания** (например ежедневно в 09:00 +
-         воскресная копия) — самая дорогая часть: `schedule: Schedule` →
-         `schedules: Vec<Schedule>`, serde-миграция старого поля (см. правило
-         «не менять формат `tasks.json` без миграции» в `AGENTS.md`), таблица
-         форм и снимок `SchedMap` (`src\app.rs:51`) на несколько `next_due`.
-      Общие требования к любому из пунктов: все новые поля с
-      `#[serde(default)]`, значения по умолчанию обязаны воспроизводить текущее
-      поведение; валидация — в `Schedule::validate` (для выключенного
-      расписания всегда `Ok`); поля черновика — по образцу существующих
-      `schedule_*` (`src\draft.rs:197-205`, `from_task` `src\draft.rs:245`,
-      `build` `src\draft.rs:412`); `short_label()` должна оставаться читаемой
-      в колонке таблицы (новое — в `ui.on_hover_text`); тесты — в
-      `src\models.rs` (раундtrip, чтение «старого» JSON без новых полей,
-      ветки `next_run`, которые затрагивает новая настройка).
-      Проверка: создать задание с расписанием и новой настройкой, перезапустить
-      приложение — значение сохранено; имитировать пропуск (перевести время /
-      закрыть приложение на ночь) и наложение прогонов (интервал меньше длины
-      прогона) — поведение соответствует выбранной политике; `cargo test`
-      зелёные.
+      (`src\models.rs:132`), the editor `TaskDraft::schedule_ui`
+      (`src\draft.rs:317`) + `build_schedule()` (`src\draft.rs:390`), the caption in
+      the table — `short_label()` (`src\app.rs:637`). Exactly what is not
+      configurable is how the scheduler behaves in non-standard situations — that is
+      what to add to the same block of the form:
+      1) **a missed run** (the application was closed, the PC slept): currently
+         `next_run(now)` (`src\models.rs:213`) is always computed from the current
+         moment, so an overdue run simply "burns out" (`Docs\architecture.md`, the
+         section about threads). Add `MissedRunPolicy { Skip, RunOnceOnStart }` — by
+         default `Skip`, so the familiar behavior does not change; "catch up" means
+         exactly one run at application start, not a batch for every miss;
+      2) **busy (the previous run is still going)**: currently postponing `next_due`
+         by a minute is hard-coded (`src\app.rs:882-886`). Extract it into
+         `BusyPolicy { Postpone, Skip }` + (optionally) your own number of minutes
+         of postponement;
+      3) **a retry after an error**: currently `Done(Err)` is only logged, there are
+         no retries. Add `retries: u8` + `retry_after_minutes: u32` (0 — off, that
+         is the default value). **An important implementation limitation**:
+         `spawn_scheduler` does not see the outcome of a run — `Progress::Done` goes
+         to the UI channel, and with a hidden window `update()` is not called at all
+         (`Docs\architecture.md`, the item about the invisible window). So the
+         attempt bookkeeping and the retry decision must live in the run's worker
+         thread or in a shared snapshot like `Arc<Mutex<HashMap<Uuid, RunState>>>`,
+         but not in `process_events`;
+      4) **run conditions** (useful for laptops, if we decide to do it): start only
+         on mains power, only when the destination is reachable (a UNC/FTP check) —
+         otherwise the log gets a needless `Done(Err)`;
+      5) **several schedules for one job** (for example daily at 09:00 + a Sunday
+         copy) — the most expensive part: `schedule: Schedule` →
+         `schedules: Vec<Schedule>`, a serde migration of the old field (see the
+         "do not change the `tasks.json` format without a migration" rule in
+         `AGENTS.md`), the `SchedMap` snapshot (`src\app.rs:51`) holding several
+         `next_due`.
+      General requirements for any of these: every new field with
+      `#[serde(default)]`, and the default values must reproduce the current
+      behavior; validation — in `Schedule::validate` (always `Ok` for a disabled
+      schedule); the draft fields follow the existing `schedule_*` ones
+      (`src\draft.rs:197-205`, `from_task` `src\draft.rs:245`, `build`
+      `src\draft.rs:412`); `short_label()` must stay readable in the table column
+      (anything new goes into `ui.on_hover_text`); tests — in `src\models.rs` (the
+      roundtrip, reading an "old" JSON without the new fields, the `next_run`
+      branches the new setting touches).
+      Check: create a job with a schedule and the new setting, restart the
+      application — the value is saved; imitate a miss (move the clock / close the
+      application overnight) and overlapping runs (an interval shorter than the run)
+      — the behavior matches the chosen policy; `cargo test` green.
 
-## Интерфейс (UX)
+## Interface (UX)
 
-- [x] **Аккуратная форма сетевой точки (FTP, а вместе с ней SMB)** — готово
-      (v0.4, кроме п. 7): поля
-      выглядят неудобно — значения обрезаются («192.1…», «aosip…»), подсказки
-      не видно вовсе.
-      Причина: `DraftEndpoint::ui` (`src\draft.rs:67`) раскладывает FTP- и
-      SMB-поля `egui::Grid` по два в строке с фиксированными `desired_width`
-      (хост 220, порт 60, пользователь 220, пароль 140, путь 420), а окно
-      формы — `egui::Window` с `default_width(640.0)` внутри вертикального
-      `ScrollArea` (`src\app.rs:955`): внутренняя ширина ~595 пунктов, строки
-      «Пользователь + Пароль» и «Путь на сервере» в неё не влезают, и egui
-      урезает `TextEdit` до остатка. На масштабе Windows 125–150 % русские
-      метки занимают ещё больше места, обрезка усиливается; растянуть окно
-      шире тоже не помогает — ширины полей захардкожены.
-      Правки только в слое формы: `Endpoint` и формат `tasks.json` не меняются.
-      1) ширину поля считать от доступного места (`ui.available_width()`), а не
-         константой: широкое поле тянется от метки до правого края, узкие
-         (порт) остаются фиксированными;
-      2) если строке из двух полей места не хватает (~<560 px) — переходить на
-         одну пару в строке, метку ставить над полем (`Grid` → вертикальный
-         список);
-      3) длинные подсказки вынести из `hint_text` в строку мелким текстом под
-         полем: подсказка не должна зависеть от ширины (сейчас
-         «backups/2026 (пусто — корень пользователя)» не читается);
-      4) переключатель показа пароля (иконка-глаз или чекбокс «Показывать
-         пароль») — состояние черновика (например `show_password`), в `Task` не
-         попадает, но требует правки `Default` (`src\draft.rs:27`) и
-         `from_endpoint` (`src\draft.rs:42`);
-      5) валидация порта в `DraftEndpoint::build` (`src\draft.rs:138`): сейчас
-         `self.port.trim().parse().unwrap_or(21)` молча превращает мусор в 21,
-         и пользователь узнаёт об этом только при прогоне — возвращать
-         `Err("FTP: порт — число от 1 до 65535")`;
-      6) опционально — окно формы сделать шире (`.default_width(760.0)` и/или
-         запоминание размера), чтобы длинный путь источника/назначения
-         читался целиком;
-      7) опционально — кнопка «Проверить подключение» в секции FTP/SMB (логин и
-         `list` корня точки в `sync.rs` уже есть): выполнять в отдельном потоке
-         с флагом `Arc<AtomicBool>` и подписью «проверяю…», в UI-поток — только
-         события через канал + `ctx.request_repaint()` (см. «Долгая операция с
-         возможностью отмены» в `Docs\development.md`), иначе форма висит на
-         сетевом таймауте.
-      Проверка: `cargo run`, «✏» у FTP-задания — значения на месте и читаются;
-      сжать окно приложения до минимума (760×540) и сузить форму — поля не
-      обрезаются, подсказки под полями, горизонтального скролла нет; «abc» в
-      порте — сохранение отклонено с внятным текстом; пароль открывается и
-      скрывается, в `tasks.json` по-прежнему только в поле задания; светлая и
-      тёмная схемы не сломаны; SMB-секция (тот же layout) приводится в порядок
-      в этом же подходе; `cargo clippy --all-targets` без предупреждений.
-       **Реализовано (v0.4)** — правки только в слое формы (`src\draft.rs`,
-       ширина окна в `src\app.rs`), `Endpoint` и формат `tasks.json` не менялись:
-       1) ширину полей считает `ui.available_width()`; константы раскладки —
-          `NET_LABEL_W` (ровная колонка меток), `MIN_FIELD_W`, `EYE_W`,
+- [x] **A tidy network endpoint form (FTP, and with it SMB)** — done (v0.4, except
+      item 7): the fields look inconvenient — values get truncated ("192.1…",
+      "aosip…"), and the hint is not visible at all.
+      The cause: `DraftEndpoint::ui` (`src\draft.rs:67`) lays the FTP and SMB fields
+      out in an `egui::Grid` of two per row with fixed `desired_width` (host 220,
+      port 60, user 220, password 140, path 420), while the form window is an
+      `egui::Window` with `default_width(640.0)` inside a vertical `ScrollArea`
+      (`src\app.rs:955`): the inner width is ~595 points, the "User + Password" and
+      "Path on the server" rows do not fit it, and egui shrinks `TextEdit` down to
+      the remainder. At a Windows scale of 125–150 % the labels take even more room
+      and the truncation gets worse; widening the window does not help either — the
+      field widths are hard-coded.
+      Changes only in the form layer: `Endpoint` and the `tasks.json` format do not
+      change.
+      1) compute the field width from the space available (`ui.available_width()`)
+         instead of a constant: a wide field stretches from its label to the right
+         edge, narrow ones (port) stay fixed;
+      2) if a row of two fields does not have room (~<560 px) — fall back to one
+         field per row with the label above it (`Grid` → a vertical list);
+      3) move long hints out of `hint_text` into a small-print line under the field:
+         a hint must not depend on the width (right now
+         "backups/2026 (empty — the user's root)" cannot be read);
+      4) a password visibility toggle (an eye icon or a "Show password" checkbox) —
+         draft state (for example `show_password`), it does not reach `Task` but it
+         does require changing `Default` (`src\draft.rs:27`) and `from_endpoint`
+         (`src\draft.rs:42`);
+      5) port validation in `DraftEndpoint::build` (`src\draft.rs:138`): right now
+         `self.port.trim().parse().unwrap_or(21)` silently turns garbage into 21, and
+         the user finds out only during a run — return
+         `Err("FTP: the port must be a number from 1 to 65535")`;
+      6) optionally — make the form window wider (`.default_width(760.0)` and/or
+         remember its size) so a long source/destination path reads in full;
+      7) optionally — a "Test connection" button in the FTP/SMB section (the login
+         and a `list` of the endpoint root already exist in `sync.rs`): run it in a
+         separate thread with an `Arc<AtomicBool>` flag and a "testing…" caption, and
+         into the UI thread send only events through a channel +
+         `ctx.request_repaint()` (see "A long operation that can be cancelled" in
+         `Docs\development.md`) — otherwise the form hangs on a network timeout.
+      Check: `cargo run`, "✏" on an FTP job — the values are in place and readable;
+      shrink the application window to its minimum (760×540) and narrow the form —
+      the fields are not cut, the hints sit under the fields, there is no horizontal
+      scrolling; "abc" in the port — saving is refused with a clear message; the
+      password can be shown and hidden, `tasks.json` still keeps it only in the job
+      field; the light and dark schemes are not broken; the SMB section (the same
+      layout) is tidied up in the same pass; `cargo clippy --all-targets` without
+      warnings.
+       **Implemented (v0.4)** — changes only in the form layer (`src\draft.rs`, the
+       window width in `src\app.rs`), `Endpoint` and the `tasks.json` format were not
+       touched:
+       1) the field widths come from `ui.available_width()`; the layout constants are
+          `NET_LABEL_W` (an even label column), `MIN_FIELD_W`, `EYE_W`,
           `TWO_FIELDS_MIN`;
-       2) поля собраны списком `enum Field { Text, Password }` и рисует их
-          `DraftEndpoint::network_ui`: при ширине ≥ `TWO_FIELDS_MIN` короткие
-          пары («хост + порт», «пользователь + пароль») едут по два в строку
-          (`chunks_mut` + `split_at_mut` + `allocate_ui_with_layout`), иначе —
-          по одному; путь остаётся во всю ширину; у локальной точки поле и
-          «Обзор...» тоже считаются от доступной ширины;
-       3) подробные подсказки печатает `note_line` (мелкий текст под полем,
-          выровнен по его левому краю), в `hint_text` — только короткие примеры
-          вида `ftp.example.com`;
-       4) показ пароля — `DraftEndpoint::show_password` и кнопка «👁»
-          (`toggle_value`); кнопка исчезает, когда места не хватает, а в `Task`
-          состояние не попадает (`from_endpoint` всегда выключает его);
-       5) `DraftEndpoint::build` для FTP вместо `unwrap_or(21)` возвращает
-          `FTP: порт «…» — должно быть целое число от 1 до 65535`;
-       6) окно формы — `default_width(760.0)` (пользовательский размер запоминает
-          `egui`, окно имеет `id`).
-       Пункт 7 («Проверить подключение») не делался: нужен отдельный поток
-       проверки с событием в UI-канал — форма к этому готова, кнопки нет.
+       2) the fields are collected into a `enum Field { Text, Password }` list drawn
+          by `DraftEndpoint::network_ui`: at a width ≥ `TWO_FIELDS_MIN` the short
+          pairs ("host + port", "user + password") go two per row (`chunks_mut` +
+          `split_at_mut` + `allocate_ui_with_layout`), otherwise one per row; the path
+          stays full width; for a local endpoint the field and "Browse…" are also
+          computed from the available width;
+       3) the detailed hints are printed by `note_line` (small text under the field,
+          aligned with its left edge), `hint_text` keeps only short examples such as
+          `ftp.example.com`;
+       4) password visibility — `DraftEndpoint::show_password` and a "👁" button
+          (`toggle_value`); the button disappears when there is no room, and the
+          state never reaches `Task` (`from_endpoint` always turns it off);
+       5) `DraftEndpoint::build` for FTP returns
+          `FTP: the port "…" must be a whole number from 1 to 65535` instead of
+          `unwrap_or(21)`;
+       6) the form window is `default_width(760.0)` (egui remembers a user-resized
+          size, the window has an `id`).
+       Item 7 ("Test connection") was not done: it needs a separate check thread with
+       an event into the UI channel — the form is ready for it, the button is not
+       there.
 
-## Автоматизация (CLI для ИИ-агентов)
+## Automation (a CLI for AI agents)
 
-- [x] **Консольные команды для ИИ-агентов** — готово (v0.4): заведение, запуск
-      и контроль
-      задания без GUI, со структурированным выводом, который агенту удобно
-      парсить. Набор команд (имена рабочие): `task list` — задания с id,
-      алгоритмом, точками, расписанием и итогом последнего запуска;
-      `task add` / `task edit` / `task rm` — создание, правка и удаление;
-      `task run` — запуск (до конца прогона либо `--detach`); `task status` —
-      состояние прогона и последние строки журнала, `--follow` — поток строк
-      как на вкладке Log. Обязаны быть `--help` и `--version`.
-      Вывод: `--json` (`{"schema":1,"tasks":[…]}` — `Task`/`Endpoint` уже
-      serde, хватит `serde_json`), без флага — человекочитаемый текст.
-      Коды выхода: 0 — успех, 1 — ошибка валидации или прогона, 2 — разбор
-      аргументов / нет такого задания. Никаких диалогов (`rfd`) и ожидания
-      ввода: только аргументы, переменные окружения и stdin.
-      Решения, которые надо принять до кода:
-      1) **Где живёт CLI.** Вариант Б (предпочтительнее): `src\lib.rs` + два
-         `[[bin]]` — GUI `backup_scheduler` (как сейчас) и консольный `bsctl`.
-         Снимает проблему `#![cfg_attr(not(debug_assertions),
-         windows_subsystem = "windows")]` (`src\main.rs:4`: релизный exe пишет
-         в stdout «в пустоту», пока не вызовет `AttachConsole(
-         ATTACH_PARENT_PROCESS)`), не поднимает eframe на каждую команду и
-         оставляет `single_instance::acquire()` (`src\main.rs:21`) только за
-         GUI. Цена: новый артефакт в установщике
-         (`installer\backup_scheduler.iss`), portable-ZIP, на сайте и в PATH.
-         Вариант А — режим-флаг в текущем exe (разбор аргументов **до**
-         захвата мьютекса): артефакт один, но нужен `AttachConsole`
-         (фича `Win32_System_Console` в `windows-sys`) и аккуратность, чтобы
-         окно не стартовало.
-      2) **Две записи в `tasks.json`.** `storage::save` (`src\storage.rs:84`)
-         атомарен, но замок только внутри процесса, а GUI пересохраняет файл
-         на любое изменение. Нужен кросс-процессный замок на запись +
-         перечиток GUI по `mtime`, иначе CLI-правка потеряется под снимком UI.
-      3) **Один прогон на задание.** Флаг отмены живёт в памяти GUI
-         (`BackupApp::cancels`), поэтому CLI не знает «уже выполняется». Для
-         `run`/`status`/`stop` нужен снимок прогонов
-         `%APPDATA%\BackupScheduler\runs.json` (task id, pid, старт, счётчики
-         из `sync::SyncStats`, итог) с heartbeat: `run` отказывает при свежей
-         записи, `stop` выставляет флаг-файл, который рабочий поток опрашивает
-         рядом с `cancel` (`sync::run_sync` принимает `&AtomicBool`, обёртка
-         сама поднимет его из файла). Иначе два процесса начнут одну
-         синхронизацию.
-      4) **Пароли.** Не принимать в аргументах (видны в списке процессов и
-         истории шелла): только stdin, файл или переменная окружения; в
-         `--json` и в логе — redact (`"password":"***"`). См. правило про
-         секреты в `AGENTS.md`.
-      5) **Адресация.** `--id <uuid>` — источник истины; `--name "…"` — с
-         ошибкой при нескольких совпадениях. `task add`/`edit` принимают либо
-         флаги, либо JSON-объект задания целиком (агенту второй вариант
-         удобнее: serde-теги `Endpoint` уже работают).
-      6) **Парсинг аргументов.** `clap` в зависимостях нет: либо мини-парсер
-         на `std::env::args` (чистая `parse_args(&[String]) ->
-         Result<Command, String>`, покрытая тестами), либо одна явная
-         лёгкая зависимость — решить явно, не добавляя её «по умолчанию».
-      7) **Директория данных.** Добавить переопределение
-         `BACKUP_SCHEDULER_DATA_DIR` в `storage::data_dir`
-         (`src\storage.rs:33`), иначе CLI-тесты полезут в живой `%APPDATA%`
-         (нынешние тесты `storage.rs` работают на временных директориях).
-      Ограничение, которое надо прямо писать в справку команды: потоки
-      расписания и повторов (`retries`) живут в GUI-процессе, поэтому
-      CLI-прогон повторов не делает и по расписанию не запускается.
-      Документация: раздел в `README.md` и `Docs\development.md` (после
-      правки — `website\build-site.ps1`), пункт «Частые задачи» в `AGENTS.md`,
-      упоминание CLI в `website\llms.txt` (его читают агенты).
-      Тесты: `parse_args` (все команды + ошибки + `--json`), рундтрап JSON
-      задания с FTP- и SMB-точками, отказ `run` при свежей записи прогона,
-      redact пароля в выводе — на временной директории через переопределение
-      data dir. Проверка вручную: в PowerShell `bsctl task list --json`,
+- [x] **Console commands for AI agents** — done (v0.4): creating, starting and
+      controlling a job without the GUI, with structured output that an agent can
+      parse comfortably. The command set (working names): `task list` — jobs with
+      their id, algorithm, endpoints, schedule and last-run outcome;
+      `task add` / `task edit` / `task rm` — creating, changing and deleting;
+      `task run` — starting (to the end of the run, or `--detach`); `task status` —
+      the state of a run and its last log lines, `--follow` — a stream of lines like
+      the Log tab. `--help` and `--version` are mandatory.
+      Output: `--json` (`{"schema":1,"tasks":[…]}` — `Task`/`Endpoint` are already
+      serde, `serde_json` is enough), without the flag — human-readable text.
+      Exit codes: 0 — success, 1 — a validation or run error, 2 — argument parsing /
+      no such job. No dialogs (`rfd`) and no waiting for input: arguments,
+      environment variables and stdin only.
+      Decisions to take before the code:
+      1) **Where the CLI lives.** Variant B (preferable): `src\lib.rs` + two
+         `[[bin]]` — the GUI `backup_scheduler` (as now) and the console `bsctl`.
+         It removes the `#![cfg_attr(not(debug_assertions),
+         windows_subsystem = "windows")]` problem (`src\main.rs:4`: a release exe
+         writes to stdout "into the void" until `AttachConsole(ATTACH_PARENT_PROCESS)`
+         is called), it does not bring up eframe for every command, and it keeps
+         `single_instance::acquire()` (`src\main.rs:21`) only for the GUI. The price:
+         a new artifact in the installer (`installer\backup_scheduler.iss`), the
+         portable ZIP, the site and PATH. Variant A — a mode flag in the current exe
+         (parsing the arguments **before** taking the mutex): one artifact, but
+         `AttachConsole` is needed (the `Win32_System_Console` feature of
+         `windows-sys`) plus care so the window never starts.
+      2) **Two writers to `tasks.json`.** `storage::save` (`src\storage.rs:84`) is
+         atomic, but the lock is only inside one process, and the GUI rewrites the
+         file on any change. A cross-process lock for writing + a GUI reload by
+         `mtime` are needed, otherwise a CLI edit is lost under a UI snapshot.
+      3) **One run per job.** The cancellation flag lives in the GUI's memory
+         (`BackupApp::cancels`), so the CLI does not know "already running". For
+         `run`/`status`/`stop` a run snapshot is needed —
+         `%APPDATA%\BackupScheduler\runs.json` (task id, pid, start, the counters from
+         `sync::SyncStats`, the outcome) with a heartbeat: `run` refuses when the
+         record is fresh, `stop` writes a flag file that the worker thread polls
+         alongside `cancel` (`sync::run_sync` takes an `&AtomicBool`, the wrapper
+         raises it from the file itself). Otherwise two processes start the same
+         synchronization.
+      4) **Passwords.** Never accept them in arguments (they are visible in the
+         process list and the shell history): only stdin, a file or an environment
+         variable; in `--json` and in the log — redact (`"password":"***"`). See the
+         secret rule in `AGENTS.md`.
+      5) **Addressing.** `--id <uuid>` is the source of truth; `--name "…"` errors out
+         on several matches. `task add`/`edit` take either flags or a whole JSON job
+         object (agents prefer the second: the serde tags of `Endpoint` already work).
+      6) **Argument parsing.** `clap` is not in the dependencies: either a mini parser
+         on `std::env::args` (a pure `parse_args(&[String]) -> Result<Command, String>`
+         covered by tests), or one explicit lightweight dependency — decide
+         explicitly, do not add it "by default".
+      7) **The data directory.** Add an override `BACKUP_SCHEDULER_DATA_DIR` to
+         `storage::data_dir` (`src\storage.rs:33`), otherwise the CLI tests will
+         reach into the live `%APPDATA%` (the current `storage.rs` tests work on
+         temporary directories).
+      A limitation that must be stated plainly in the command help: the schedule and
+      retry threads (`retries`) live in the GUI process, so a CLI run does no retries
+      and never starts on a schedule.
+      Documentation: a section in `README.md` and `Docs\development.md` (after the
+      change — run `website\build-site.ps1`), a "Frequent tasks" entry in `AGENTS.md`,
+      a mention of the CLI in `website\llms.txt` (agents read it).
+      Tests: `parse_args` (every command + errors + `--json`), a JSON roundtrip of a
+      job with FTP and SMB endpoints, `run` refusing when a run record is fresh,
+      password redaction in the output — all on a temporary directory through the data
+      dir override. Manual check: in PowerShell `bsctl task list --json`,
       `bsctl task add --file task.json`, `bsctl task run --id <id>`,
-      `bsctl task status --id <id> --follow`; затем при открытом GUI сделать
-      правку из CLI — через перечиток задание в таблице обновилось, и наоборот.
-       **Реализовано (v0.4).** Решения: вариант Б — `src\lib.rs` + два бинаря
-       (`src\main.rs` — GUI, `src\bin\bsctl.rs` — консоль; графические `app` и
-       `draft` в библиотеку не входят); замок кросс-процессный — `src\ipc.rs`
-       (именованные мьютексы `Local\BackupScheduler.TasksLock` и `.RunsLock`, а
-       сверху обычный `std::sync::Mutex` на каждое имя: мьютекс Windows
-       повторно отдаётся потоку-владельца, поэтому внутри процесса он сам по себе
-       не защищает); снимок прогонов — `src\runs.rs` (`runs.json` + heartbeat +
-       `stops\` с файлами-запросами остановки, «жив ли прогон» решается по
-       свежести heartbeat, поэтому запись убитого процесса не блокирует
-       `run`); пароли — только `--password-src-stdin` / `--password-dst-stdin`
-       (требуют `--file`, иначе stdin занят JSON), в выводе `***`; адресация —
-       `--id`/`--name`, поиск по названию без учёта регистра (Юникод),
-       неоднозначность — код 2; парсер самописный и чистый
-       (`cli::parse(&[String]) -> Result<Command, String>`, покрыт тестами);
-       директория данных переопределяется `BACKUP_SCHEDULER_DATA_DIR`
-       (`storage::ENV_DATA_DIR`) — на этом же механизме работают тесты.
-       GUI сверяется с диском раз в `DISK_POLL` = 2 с (`app::sync_with_disk`):
-       правка из консоли появляется в таблице, прогон другого процесса виден в
-       колонке статуса и останавливается кнопкой (и наоборот — `bsctl stop`).
-       `bsctl` намеренно не захватывает мьютекс единственного экземпляра: окно
-       не поднимает, а от гонок файлов его берегут замки `ipc`. Ограничение
-       перенесено в `--help`: расписание и повторы исполняет GUI-процесс.
-       Установщик и portable-ZIP кладут `bsctl.exe` рядом с программой.
-       Тесты: 55 (разбор команд, JSON-рундтрап с FTP/SMB, сокрытие пароля,
-       отказ `run` при активном прогоне, остановка, неоднозначное имя, замки).
-       Из-за общей переменной окружения данных тесты идут в один поток
-       (`.cargo\config.toml`, `RUST_TEST_THREADS = "1"`).
+      `bsctl task status --id <id> --follow`; then, with the GUI open, make an edit
+      from the CLI — the job in the table updates after the reload, and the other way
+      round too.
 
+       **Implemented (v0.4).** The decisions: variant B — `src\lib.rs` + two binaries
+       (`src\main.rs` — the GUI, `src\bin\bsctl.rs` — the console; the graphical `app`
+       and `draft` are not part of the library); the lock is cross-process —
+       `src\ipc.rs` (named mutexes `Local\BackupScheduler.TasksLock` and `.RunsLock`,
+       with a plain `std::sync::Mutex` per name on top: a Windows mutex is granted
+       again to its owning thread, so inside one process it protects nothing by
+       itself); the run snapshot — `src\runs.rs` (`runs.json` + a heartbeat + `stops\`
+       with stop-request files, "is the run alive" is decided by heartbeat freshness,
+       so the record of a killed process does not block `run`); passwords — only
+       `--password-src-stdin` / `--password-dst-stdin` (they require `--file`,
+       otherwise stdin is taken by the JSON), the output shows `***`; addressing —
+       `--id`/`--name`, name lookup is case-insensitive (Unicode), an ambiguity is
+       code 2; the parser is home-grown and pure
+       (`cli::parse(&[String]) -> Result<Command, String>`), covered by tests); the
+       data directory is overridden by `BACKUP_SCHEDULER_DATA_DIR`
+       (`storage::ENV_DATA_DIR`) — the tests run on the same mechanism.
+       The GUI reconciles with the disk every `DISK_POLL` = 2 s
+       (`app::sync_with_disk`): an edit from the console appears in the table, a run
+       of another process shows in the status column and is stopped by the button (and
+       the other way round — `bsctl stop`).
+       `bsctl` deliberately does not take the single-instance mutex: it raises no
+       window, and the `ipc` locks keep it from file races. The limitation is in
+       `--help`: the schedule and the retries are executed by the GUI process. The
+       installer and the portable ZIP put `bsctl.exe` next to the program.
+       Tests: 55 (command parsing, a JSON roundtrip with FTP/SMB, password redaction,
+       `run` refusing while a run is active, stopping, an ambiguous name, the locks).
+       Because of the shared data-directory environment variable the tests run in a
+       single thread (`.cargo\config.toml`, `RUST_TEST_THREADS = "1"`).
 
-- [ ] **Английский язык: документация, коммиты, интерфейс, файлы перевода,
-      выбор языка в инсталляторе** — кандидат в v0.5. Сейчас по-русски всё:
-      интерфейс, `Docs\`, `README.md`, сайт, `EULA.txt` и история коммитов.
-      Порядок: п. 1 — сразу (соглашение, без кода), п. 3–4 — одна задача (ядро
-      i18n), п. 5 — после появления `EULA.en.txt`, п. 2 — самый большой объём,
-      реально разбить на несколько коммитов.
-      **Ход работы.** п. 1 — выполнено (раздел «Коммиты» в `AGENTS.md`).
-      п. 4 — выполнено: `src\lang.rs` (`Lang`, `RU`/`EN`, `t`/`tf`,
-      `system_lang`, `init`, внешний `langs\<код>.json`), `Settings { lang }` +
-      `settings.json` в `storage.rs` под замком `ipc::acquire_settings`,
-      переключатель языка в шапке окна, `lang::init()` в `main` обоих exe,
-      `BACKUP_SCHEDULER_LANG`. Отличие от плана: вместо `include_str!` —
-      встроенные `const`-таблицы (тот же fallback, но с проверкой покрытия
-      тестами), вместо передачи языка в аргументы — глобальный каталог
-      `OnceLock<RwLock<Catalog>>`: иначе перевод не дошёл бы до рабочих потоков
-      при скрытом окне. Тест `en_table_covers_all_ru_keys` требует перевода всех
-      ключей. п. 3 — выполнено полностью: строки вынесены в `lang.rs` и в
-      `models.rs` (подписи, валидация, дни недели), и в `app.rs` (шапка, вкладки,
-      таблица, статусы, журнал, трей, «О программе»), и в `draft.rs` (форма и
-      валидация), `sync.rs` (сообщения движка), `cli.rs` (`HELP_BODY`),
-      `single_instance.rs` (`MessageBoxW`), `storage.rs`, `runs.rs`, `ipc.rs`,
-      `autostart.rs`. Флаг `bsctl --lang` вместо этого не заводят: консоль целиком
-      крепит `Lang::En` (`src\bin\bsctl.rs`), чтобы скрипты и агенты получали
-      стабильный вывод при любом языке окна. Сравнение текста остановки больше не
-      завязано на строку: `sync::STOP_MESSAGE` — внутренний страж, а признак
-      остановленного прогона передаётся отдельно от текста итога. Комментарии в
-      `src\` тоже переведены на английский, а тесты сверяют ожидания с каталогом
-      (`t`/`tf`), а не с переводом, переписанным вручную. п. 2 — начато:
-      `website\index.html` стал англоязычным с русским каталогом `i18n-ru` и
-      переключателем RU/EN (подробности — раздел «Сайт проекта» в
-      `Docs\development.md`), `llms.txt` приведён в соответствие (интерфейс на двух
-      языках, вывод `bsctl` по-английски); остаток — `README.en.md`, `Docs\en\`,
-      `docs.en.md` и `docs\en\` в `build-site.ps1`. п. 5 — не начато.
-      1) **Коммиты на английском.** Отдельного правила про коммиты в `AGENTS.md`
-         нет — добавить раздел «Коммиты»: тот же conventional-стиль, что уже в
-         истории (`feat:`, `docs(planned):`, `chore(release):`), текст
-         по-английски. Историю до v0.4.0 не переписывать. Правило «Не переводи
-         интерфейс на другой язык» действует до п. 3.
-      2) **Вся документация на английском.** Источники: `README.md`,
+- [ ] **English: documentation, commits, the interface, translation files, a
+      language choice in the installer** — a candidate for v0.5. At the time
+      everything was Russian: the interface, `Docs\`, `README.md`, the site,
+      `EULA.txt` and the commit history.
+      The order: item 1 — immediately (an agreement, no code), items 3–4 — one task
+      (the i18n core), item 5 — after `EULA.en.txt` appears, item 2 — the largest
+      amount of work, realistically split into several commits.
+      **Progress.** Item 1 — done (the "Commits" section of `AGENTS.md`).
+      Item 2 — done, and differently from the proposal below: instead of keeping
+      Russian files next to `README.en.md` / `Docs\en\` mirrors, **all Markdown in the
+      repository became English in place** (`README.md`, `Docs\*.md`, `AGENTS.md`,
+      `Planned.md`, `website\llms.txt`, `website\download\README.md`), so
+      `build-site.ps1` generates one English `docs.md` + `docs\` and needs no second
+      branch; the site page is a single `index.html` with English markup plus the
+      inline Russian `i18n-ru` catalog and an RU/EN switch. What stays Russian on
+      purpose: `EULA.txt` (a legal text) and the installer, whose `[Languages]`
+      section still has one Russian entry (item 5). The `*.ps1` scripts also keep
+      Russian comments and operator output — translating them is a separate task, new
+      comments in them are written in English.
+      Item 4 — done: `src\lang.rs` (`Lang`, `RU`/`EN`, `t`/`tf`, `system_lang`,
+      `init`, the external `langs\<code>.json`), `Settings { lang }` + `settings.json`
+      in `storage.rs` under the `ipc::acquire_settings` lock, a language switch in the
+      window header, `lang::init()` in `main` of both executables,
+      `BACKUP_SCHEDULER_LANG`. Difference from the plan: instead of `include_str!` —
+      built-in `const` tables (the same fallback, but with coverage checked by tests),
+      and instead of passing the language through arguments — a global
+      `OnceLock<RwLock<Catalog>>` catalog: otherwise the translation would not reach
+      the worker threads with a hidden window. The `en_table_covers_all_ru_keys` test
+      requires translating every key. Item 3 — done completely: the strings live in
+      `lang.rs` and in `models.rs` (captions, validation, weekdays), and in `app.rs`
+      (the header, the tabs, the table, the statuses, the log, the tray, "About"), and
+      in `draft.rs` (the form and its validation), `sync.rs` (engine messages),
+      `cli.rs` (`HELP_BODY`), `single_instance.rs` (`MessageBoxW`), `storage.rs`,
+      `runs.rs`, `ipc.rs`, `autostart.rs`. A `bsctl --lang` flag was not introduced
+      instead: the console pins `Lang::En` entirely (`src\bin\bsctl.rs`) so scripts and
+      agents get stable output whatever the window language is. Comparing the stop text
+      no longer depends on a string: `sync::STOP_MESSAGE` is an internal sentinel, and
+      the fact of a stopped run is carried separately from the outcome text. The
+      comments in `src\` were translated to English as well, and the tests compare
+      expectations with the catalog (`t`/`tf`) rather than with a hand-rewritten
+      translation. Item 5 — not started.
+
+      1) **Commits in English.** `AGENTS.md` had no rule about commits — add a
+         "Commits" section: the same conventional style already in the history
+         (`feat:`, `docs(planned):`, `chore(release):`), the text in English. Do not
+         rewrite the history before v0.4.0. The rule "do not translate the interface to
+         another language" holds until item 3.
+      2) **All documentation in English.** The sources: `README.md`,
          `Docs\architecture.md`, `Docs\development.md`, `Docs\sync-algorithms.md`,
-         `Docs\user-guide.md`; плюс тексты `website\index.html` и `website\llms.txt`
-         (его читают LLM — английский там важнее всего). Предложение: русские
-         файлы не удалять, завести пару `README.en.md` + `Docs\en\*.md`, а
-         `website\build-site.ps1` (он генерирует `docs.md`, `docs\` и копии
-         лицензий) расширить до `docs.en.md` + `docs\en\` и проверять ссылки уже
-         на обеих ветках; в `index.html` — переключатель RU/EN, в `llms.txt` —
-         обе версии. Внутренние `AGENTS.md` и `Planned.md` оставить русскими
-         (это файлы для работы в репозитории) либо зеркалить отдельно. `LICENSE`
-         (MIT) не трогаем; `EULA.txt` — см. п. 5.
+         `Docs\user-guide.md`; plus the texts of `website\index.html` and
+         `website\llms.txt` (LLMs read the latter — English matters most there).
+         Proposal at the time: do not delete the Russian files, add a `README.en.md` +
+         `Docs\en\*.md` pair, extend `website\build-site.ps1` (it generates `docs.md`,
+         `docs\` and the license copies) to `docs.en.md` + `docs\en\` and check the
+         links on both branches; a RU/EN switch in `index.html`, both versions in
+         `llms.txt`. The internal `AGENTS.md` and `Planned.md` were to stay Russian
+         (they are files for working in the repository) or be mirrored separately.
+         `LICENSE` (MIT) untouched; `EULA.txt` — see item 5.
+         (As actually done: the whole Markdown corpus was translated to English in
+         place — see the "Progress" block — so there is one documentation tree, and
+         `index.html` keeps both languages as one file: English markup plus the Russian
+         catalog.)
+      3) **The interface in English.** Russian text then stood in roughly 350 lines of
+         code (`cli.rs` 124 — mostly `HELP_BODY`, `models.rs` 59 — `label()` of
+         `ScheduleKind`/`MissedRunPolicy`/`BusyPolicy`, `app.rs` 75 — tabs, table,
+         tray, "About", `draft.rs` 48 — the form and validation, `sync.rs` 37 — engine
+         messages, `single_instance.rs` 6 — `MessageBoxW`).
+         The constraints that must not be broken:
+         - the window title `WINDOW_TITLE` ("Backup Scheduler") is **not translated**:
+           `single_instance::raise_existing_window` and `app.rs` look the HWND up by it
+           through `FindWindowW` — translating the title would cost the application the
+           ability to raise the second instance's window;
+         - comparisons by text are forbidden: a stop is matched against the
+           `sync::STOP_MESSAGE` constant (`app.rs`, `cli.rs`), not against its
+           translation;
+         - `Progress::Info` is built in a worker thread (`sync.rs`), so the language
+           must either be passed into `sync::run_sync(..., lang)` or be sent as a
+           key + parameters and translated in `process_events`;
+         - `Task::last_summary` is stored in `tasks.json` already as a translated
+           string: after a language switch old outcomes stay in the previous language.
+           An honest solution is to store the numbers (files/errors) and render the
+           outcome locally;
+         - the tests depend on Russian strings (`label()` in `models.rs`, texts in
+           `sync.rs`/`cli.rs`): either pin `Lang::Ru` in the tests or check the keys;
+         - Segoe UI, loaded from `C:\Windows\Fonts`, covers both Cyrillic and Latin —
+           no font work is needed.
 
-      3) **Интерфейс на английском.** Русский текст сейчас примерно в 350 строках
-         кода (`cli.rs` 124 — в основном `HELP_BODY`, `models.rs` 59 — `label()`
-         у `ScheduleKind`/`MissedRunPolicy`/`BusyPolicy`, `app.rs` 75 — вкладки,
-         таблица, трей, «О программе», `draft.rs` 48 — форма и валидация,
-         `sync.rs` 37 — сообщения движка, `single_instance.rs` 6 — `MessageBoxW`).
-         Ограничения, которые нельзя сломать:
-         - заголовок окна `WINDOW_TITLE` («Backup Scheduler») **не переводить**:
-           по нему `single_instance::raise_existing_window` и `app.rs` ищут HWND
-           через `FindWindowW` — перевод заголовка лишит приложение поднятия
-           окна второго экземпляра;
-         - сравнения по тексту запрещены: остановка сверяется с константой
-           `sync::STOP_MESSAGE` (`app.rs`, `cli.rs`), а не с её переводом;
-         - `Progress::Info` формируется в рабочем потоке (`sync.rs`), поэтому
-           язык надо либо передавать в `sync::run_sync(..., lang)`, либо слать
-           ключ + параметры и переводить в `process_events`;
-         - `Task::last_summary` хранится в `tasks.json` уже переведённой строкой:
-           после смены языка старые итоги останутся на прежнем. Честное решение —
-           хранить числа (файлов/ошибок) и рисовать итог локально;
-         - тесты завязаны на русские строки (`label()` в `models.rs`, тексты в
-           `sync.rs`/`cli.rs`): либо фиксировать `Lang::Ru` в тестах, либо
-           проверять ключи;
-         - Segoe UI, который подгружается из `C:\Windows\Fonts`, покрывает и
-           кириллицу, и латиницу — работа со шрифтами не нужна.
+      4) **The multi-language mechanism (a language choice + a translation file).**
+         egui/eframe 0.29 has no translation, a custom `src\lang.rs` layer is needed:
+         `enum Lang {Ru, En}` (+ `ALL`, `label()`), a `tr(key)` function and a
+         dictionary. Keep the strings in an **external translation file**
+         (`%APPDATA%\BackupScheduler\langs\ru.json`, `en.json` — a flat
+         `{"key": "text"}`), with a built-in fallback in the exe (`include_str!`), so
+         editing a translation needs no build and the program still starts when the
+         file is missing. The default language — the Windows UI language
+         (`GetUserDefaultUILanguage`: `ru` for `$0419`, otherwise `en`), then the
+         user's choice. The language choice in the window — a "Язык / Language"
+         setting, applied at once through `ctx.request_repaint()`: egui redraws the
+         strings without a restart (a restart is acceptable only for `MessageBoxW` and
+         the tray menu if they are not rebuilt on the fly). There was **no settings
+         file at all** (only `tasks.json` and `runs.json`), so `Settings { lang }` +
+         `settings.json` in `storage.rs` (`#[serde(default)]`) are needed, written
+         under the same `ipc` lock as the jobs. `bsctl` takes the language from
+         `settings.json` (overridden by `--lang` or `BACKUP_SCHEDULER_LANG`), but the
+         machine-readable part never changes: `"schema": 1`, the field names and the
+         `EXIT_*` codes do not depend on the language — translate only `HELP_BODY` and
+         `message`/`error`. After implementing, rewrite the "do not translate the
+         interface to another language" rule in `AGENTS.md` into "all interface
+         strings go only through translations, the canonical one is `Lang::Ru`" and add
+         a "A new interface string" entry to "Frequent tasks" (+ a test that the key is
+         present in both translation files).
+      5) **The installer: a language choice, the default being the Windows language.**
+         Verified on the installed compiler (Inno Setup 6.7.3): `[Setup]` accepts
+         `LanguageDetectionMethod=uilanguage` and `ShowLanguageDialog=auto` (the
+         language is picked from the OS UI language, the picker is shown when there is
+         no match), and `[Languages]` entries accept their own `LicenseFile=` — that is,
+         the agreement page can exist in two languages.
+         `installer\backup_scheduler.iss` currently has one entry —
+         `Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"`; add
+         `Name: "en"; MessagesFile: "compiler:Default.isl"` (the needed `.isl` files
+         ship with Inno) and keep the first entry as the default. What to translate in
+         the script besides the `.isl`: the `Description` of the `autostart` task and
+         the uninstaller `MsgBox` — through `[CustomMessages]` with `ru.`/`en.`
+         prefixes and `{cm:…}` / `CustomMessage('…')` (it compiles, verified); next to
+         `EULA.txt` add `EULA.en.txt` and point the second `[Languages]` entry at it.
+         Both agreement files must stay UTF-8 **with BOM**, and
+         `website\build-site.ps1` must copy both copies into `website\`. For quiet runs
+         (the check commands in `AGENTS.md` and `Docs\development.md`) set the language
+         with the Inno switch (`/LANG=<name>`, verify the exact spelling in "Using
+         Setup's Command Line"), otherwise `/VERYSILENT` takes the language from the OS
+         detection. Do not change `AppId`, the artifact names or the portable-ZIP
+         contents.
+      Translating `EULA.en.txt` is a legal text: coordinate it with the "Legal review
+      of `EULA.txt`" item below; the canonical text remains Russian, English is a
+      translation.
 
-      4) **Механизм мультиязычности (выбор языка + файл перевода).** В egui/eframe
-         0.29 перевода нет, нужен свой слой `src\lang.rs`: `enum Lang {Ru, En}`
-         (+ `ALL`, `label()`), функция `tr(key)` и словарь. Строки хранить в
-         **внешнем файле перевода** (`%APPDATA%\BackupScheduler\langs\ru.json`,
-         `en.json` — плоский `{"key": "текст"}`), а в exe — встроенный fallback
-         (`include_str!`), чтобы правка перевода не требовала сборки и чтобы
-         программа запускалась при отсутствующем файле. Язык по умолчанию —
-         UI-язык Windows (`GetUserDefaultUILanguage`: `ru` при `$0419`, иначе
-         `en`), дальше — выбор пользователя. Выбор языка в окне — настройка
-         «Язык / Language», применять сразу через `ctx.request_repaint()`: egui
-         перерисует строки без перезапуска (перезапуск допустим лишь для
-         `MessageBoxW` и меню трея, если их не пересобрать на лету). Файла
-         настроек сейчас **нет вообще** (только `tasks.json` и `runs.json`),
-         поэтому нужен `Settings { lang }` + `settings.json` в `storage.rs`
-         (`#[serde(default)]`) и запись под тем же замком `ipc`, что и задания.
-         `bsctl` берёт язык из `settings.json` (переопределение — `--lang` или
-         `BACKUP_SCHEDULER_LANG`), но машиночитаемая часть не меняется никогда:
-         `"schema": 1`, имена полей и коды `EXIT_*` от языка не зависят —
-         переводить только `HELP_BODY` и `message`/`error`. После реализации
-         переписать в `AGENTS.md` правило «Не переводи интерфейс на другой язык»
-         на «все строки интерфейса — только через переводы, канон `Lang::Ru`» и
-         добавить в «Частые задачи» пункт «Новая строка интерфейса» (+ тест, что
-         ключ присутствует в обоих файлах перевода).
+## Other (outside Planned.md)
 
-      5) **Инсталлятор: выбор языка, по умолчанию — язык Windows.** Проверено на
-         установленном компиляторе (Inno Setup 6.7.3): `[Setup]` принимает
-         `LanguageDetectionMethod=uilanguage` и `ShowLanguageDialog=auto` (язык
-         подставляется по UI-языке ОС, диалог выбора показывается, если совпадения
-         нет), а записи `[Languages]` принимают собственный `LicenseFile=` — то
-         есть страница соглашения может быть на двух языках. В
-         `installer\backup_scheduler.iss` сейчас одна запись —
-         `Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"`; нужно
-         добавить `Name: "en"; MessagesFile: "compiler:Default.isl"` (нужные
-         `.isl` есть в поставке Inno), языком по умолчанию оставить первый. Что
-         переводить в скрипте, кроме `.isl`: `Description` задачи `autostart` и
-         `MsgBox` деинсталлятора — через `[CustomMessages]` с префиксами `ru.`/
-         `en.` и `{cm:…}` / `CustomMessage('…')` (компилируется, проверено); рядом
-         с `EULA.txt` завести `EULA.en.txt` и указать его во второй записи
-         `[Languages]`. Оба файла соглашения обязаны оставаться UTF-8 **с BOM**, а
-         `website\build-site.ps1` — копировать в `website\` обе копии. Для тихих
-         прогонов (команды проверки из `AGENTS.md` и `Docs\development.md`) язык
-         задавать переключателем Inno (`/LANG=<имя>`, точное написание сверить по
-         «Using Setup's Command Line»), иначе `/VERYSILENT` возьмёт язык по
-         детекту ОС. `AppId`, имена артефактов и состав portable-ZIP не менять.
-
-      Перевод `EULA.en.txt` — юридический текст: согласовать с пунктом «Юридическая
-      вычитка `EULA.txt`» ниже; канон остаётся русский, английский — перевод.
-
-
-## Остальное (вне Planned.md)
-
-- [ ] **Условия запуска задания** (не сделано в v0.3, подпункт 4 плана
-      расписания): запускать только от сети от батареи, только при доступном
-      назначении (проверка UNC/FTP) — иначе в логе лишний `Done(Err)`.
-- [ ] **Несколько расписаний у одного задания** (подпункт 5): `schedule` →
-      `Vec<Schedule>` + serde-миграция старого поля, снимок `SchedMap` с
-      несколькими `next_due`, форма со списком.
-- [ ] **Повторы, переживающие перезапуск**: очередь `retries` живёт в памяти
-      процесса; для устойчивости нужен снимок в `tasks.json` или рядом с ним
-      (плюс сброс при правке задания).
-- [x] **Публикация сайта**: площадка выбрана (FTP-хостинг, доступ в `.env`),
-      выкладка автоматизирована: `deploy\release.ps1 -SetVersion <версия>`
-      обновляет версию во всех файлах, собирает инсталлятор и portable-ZIP,
-      кладёт их в `website\download\`, прогоняет `website\build-site.ps1`
-      (он кладёт `docs.md`, `docs\`, `EULA.txt`, `LICENSE` и проверяет ссылки)
-      и закачивает содержимое `website\` на FTP (`deploy\deploy-site.ps1`,
-      проверка доступа — `-Probe`). Домен нигде не зашит — все ссылки
-      относительные, площадка может быть любой (в том же каталоге остаётся
-      только e-mail автора `arthur@osipyan.ru`).
-      Осталось руками: первый рабочий `-Probe`/релиз (нужны верные данные
-      входа в `.env`) и проверка кнопок скачивания на живом сайте.
-- [ ] **Юридическая вычитка `EULA.txt`** юристом: текст «как есть» и снятие
-      ответственности соответствуют MIT, но формулировки про возмещение ущерба
-      стоит сверить с применимым правом.
-- [ ] **Релиз v0.3**: тег `v0.3.0`, артефакты (`setup.exe` + portable ZIP) в
-      релизе, объявление.
-- [ ] Свой `.ico` + `build.rs` (`winresource`) — иконка exe, ярлыков и трея
-      вместо программной.
-- [ ] Проверка установки «для всех пользователей» (нужен повышенный терминал).
-- [ ] Подпись кода (SmartScreen) или распространение через доверенный канал.
-
+- [ ] **Job run conditions** (not done in v0.3, sub-item 4 of the schedule plan):
+      start only on mains power (not on battery), only when the destination is
+      reachable (an UNC/FTP check) — otherwise the log gets a needless `Done(Err)`.
+- [ ] **Several schedules for one job** (sub-item 5): `schedule` → `Vec<Schedule>` + a
+      serde migration of the old field, the `SchedMap` snapshot with several
+      `next_due`, a form holding a list.
+- [ ] **Retries that survive a restart**: the `retries` queue lives in the process's
+      memory; for robustness it needs a snapshot in `tasks.json` or next to it (plus a
+      reset when a job is edited).
+- [x] **Publishing the site**: the hosting is chosen (an FTP host, the access is in
+      `.env`), publishing is automated: `deploy\release.ps1 -SetVersion <version>`
+      updates the version in every file, builds the installer and the portable ZIP,
+      puts them into `website\download\`, runs `website\build-site.ps1` (which places
+      `docs.md`, `docs\`, `EULA.txt`, `LICENSE` and checks the links) and uploads the
+      contents of `website\` to FTP (`deploy\deploy-site.ps1`, the access check is
+      `-Probe`). The domain is hardcoded nowhere — all links are relative, so the
+      hosting can be anything (only the author's e-mail `arthur@osipyan.ru` stays in
+      that same directory).
+      Left to do by hand: the first working `-Probe`/release (the `.env` credentials
+      have to be right) and checking the download buttons on the live site.
+- [ ] **A legal review of `EULA.txt`** by a lawyer: the "as is" text and the liability
+      disclaimer match MIT, but the wording about damage compensation is worth checking
+      against applicable law.
+- [ ] **The v0.3 release**: a `v0.3.0` tag, the artifacts (`setup.exe` + the portable
+      ZIP) in the release, an announcement.
+- [ ] A `.ico` of our own + `build.rs` (`winresource`) — the icon of the exe, the
+      shortcuts and the tray instead of the programmatic one.
+- [ ] Checking the "for all users" installation (an elevated terminal is needed).
+- [ ] Code signing (SmartScreen) or distribution through a trusted channel.
