@@ -23,12 +23,17 @@ src/
                  Schedule/ScheduleKind + MissedRunPolicy/BusyPolicy/повторы,
                  Task (serde)
   autostart.rs — автозагрузка в Windows (reg.exe, HKCU ...\Run)
+  single_instance.rs — только один экземпляр: именованный мьютекс Windows
+                 (CreateMutexW), отказ второму процессу + показ окна первого
   storage.rs   — персист заданий в %APPDATA%\BackupScheduler\tasks.json
                  (атомарная запись + разовая миграция из папки exe)
   sync.rs      — движок синхронизации: локальный обход, UNC (SMB), FTP (suppaftp),
                  события Progress::{Info,Step,Done} через Reporter
 Docs/          — документация (архитектура, руководство, алгоритмы, разработка)
 installer/     — backup_scheduler.iss (Inno Setup 6) + build.ps1 (сборка установщика)
+deploy/        — release.ps1 (цикл релиза: версия → сборка → артефакты → сайт →
+                 FTP) и deploy-site.ps1 (закачка website\ по доступам из .env)
+.env_example   — шаблон FTP-доступа для выкладки; заполненный .env в git не входит
 dist/          — артефакты установщика (в .gitignore)
 website/       — index.html (страница), llms.txt, docs.md + docs/ и копии
                  EULA.txt/LICENSE (всё это собирает website\build-site.ps1),
@@ -115,6 +120,14 @@ Planned.md     — план развития
 - **Автозагрузка**: только функции `autostart::is_enabled/set_enabled`
   (`reg.exe` + CREATE_NO_WINDOW, значение `BackupScheduler` в
   `HKCU\...\CurrentVersion\Run`); реестровые крейты не добавлять.
+- **Единственный экземпляр**: `single_instance::acquire()` — самая первая
+  операция `main`, держатель (`_single_instance`) обязан жить до конца `main`.
+  Реализация — именованный мьютекс `Local\BackupScheduler.SingleInstance`
+  (`CreateMutexW`, `windows-sys`; фичи `Win32_Foundation`, `Win32_Security`,
+  `Win32_System_Threading`). При отказе второй процесс показывает окно первого
+  (`raise_existing_window`: `FindWindowW` по `app::WINDOW_TITLE` без проверки
+  владельца — окно принадлежит другому процессу) либо `MessageBoxW`, и завершается
+  с кодом 0. Lock-файлы не использовать: мьютекс исчезает вместе с процессом.
 - В колонке статуса таблицы — только статус и (опционально) прогресс-бар;
   имена файлов выводятся исключительно на вкладке `Log`.
 - Секундные сбои из-за `unwrap` недопустимы в путях выполнения: движок
@@ -129,6 +142,8 @@ cargo clippy --all-targets  # линтер (должен быть без пре�
 cargo build --release       # релизная сборка
 powershell -ExecutionPolicy Bypass -File installer\build.ps1   # установщик в dist\
 powershell -ExecutionPolicy Bypass -File website\build-site.ps1  # docs.md, docs\, лицензии, проверка ссылок
+powershell -ExecutionPolicy Bypass -File deploy\release.ps1 -SetVersion 0.4.0   # релиз «под ключ» (нужен .env)
+powershell -ExecutionPolicy Bypass -File deploy\deploy-site.ps1 -Probe          # только проверить FTP-доступ
 ```
 
 Если `cargo` не в PATH: `$env:Path += ";$env:USERPROFILE\.cargo\bin"`.
@@ -158,6 +173,14 @@ powershell -ExecutionPolicy Bypass -File website\build-site.ps1  # docs.md, docs
 - **Новое событие прогресса**: вариант в `Progress` (sync.rs), отправка через
   `Reporter`, разбор в `process_events` и вывод в `tasks_table` /
   `log_view` / `log_tab_title` (app.rs).
+- **Новый релиз**: `deploy\release.ps1 -SetVersion <версия>` — она обновляет
+  `Cargo.toml` (источник версии) и все упоминания версии в `README.md`,
+  `EULA.txt`, `website\index.html`, `website\llms.txt`, собирает инсталлятор и
+  portable-ZIP, кладёт их в `website\download\` и выкладывает сайт на FTP
+  (доступы — `.env`). Версии в этих файлах руками не правь и не заводи
+  «стабильную» ссылку вида `latest`: имена артефактов всегда с версией.
+- **Новое место на сервере / другой хостинг**: меняется только `.env`
+  (`FTP_SERVER`, `FTP_PATH`); домен и пути в файлы сайта и скрипты не зашивать.
 
 ## Тестирование
 
@@ -177,6 +200,9 @@ powershell -ExecutionPolicy Bypass -File website\build-site.ps1  # docs.md, docs
 момента (`missed_slot_*`) и планирование повторов (`retry_plan_*`).
 В `src/autostart.rs` тестируется только формат команды автозапуска — реестр
 не трогается.
+Модульные тесты в `src/single_instance.rs`: повторный захват мьютекса того же
+имени отказывает, после освобождения захват снова возможен, имена не мешают
+друг другу (реальные прогоны двух процессов не запускаются).
 UI-сценарии (трей: крестик прячет окно, «Выйти» завершает процесс;
 переключатель «Автозагрузка» = значение в `HKCU\...\Run`) — вручную, через
 `cargo run`. Сценарии v0.3: выполнить задание, закрыть и открыть приложение —
@@ -211,7 +237,15 @@ FTP/SMB-интеграцию проверяй на реальном сервер
   перезапускай скрипт.
 - Не выкладывай сайт, не запустив `website\build-site.ps1`: он же проверяет, что
   каждая относительная ссылка `index.html` ведёт на существующий файл и что в
-  `website\download\` есть артефакты нужной версии (иначе exits 1).
+  `website\download\` есть артефакты нужной версии (иначе exits 1). Закачка —
+  только `deploy\deploy-site.ps1` (он вызывает проверку сам).
+- Не клади FTP-доступы ни в код, ни в примеры, ни в комментарии: единственный
+  источник — `.env` (в `.gitignore`), шаблон — `.env_example`. Не печатай
+  `FTP_PASSWORD` в вывод скриптов и не передавай его в командной строке
+  (curl получает его через `--config -` со stdin). Пароли из `.env` не
+  подставляй в сообщения, логи и примеры документации.
+- Не удаляй на сервере артефакты старых версий без явной команды: на них могут
+  ссылаться внешние обзоры (удаляет только `-PruneOld`).
 - Не копируй лицензионный текст в несколько мест: канон — `LICENSE` (MIT) и
   `EULA.txt` (русский, с MIT в разделе 6); в README, на сайте и в окне
   «О программе» — только краткие пересказы со ссылками, а копии в `website\`

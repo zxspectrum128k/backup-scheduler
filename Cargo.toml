@@ -1,6 +1,6 @@
 [package]
 name = "backup_scheduler"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 description = "Windows GUI приложение для создания заданий резервного копирования директорий"
 license = "MIT"
@@ -18,7 +18,15 @@ tray-icon = "0.27"
 # Только для показа окна из трея (ShowWindow/SetForegroundWindow):
 # при скрытом окне eframe не генерирует кадров, поэтому
 # ViewportCommand::Visible не обработается.
-windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
+# Win32_Foundation + Win32_System_Threading (+ Win32_Security — из-за
+# SECURITY_ATTRIBUTES у CreateMutexW) — именованный мьютекс единственного
+# экземпляра (single_instance.rs).
+windows-sys = { version = "0.61", features = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+] }
 
 [profile.release]
 opt-level = "s"

@@ -4,8 +4,8 @@ Windows GUI приложение на Rust для создания и запус
 копирования директорий.
 
 > **Готовый билд** — на сайте проекта: <https://bs.osipyan.ru/>. Там же
-> установщик `BackupScheduler-0.3.0-setup.exe` и portable-архив
-> `BackupScheduler-0.3.0-portable-x64.zip` (Windows 10/11, x64).
+> установщик `BackupScheduler-0.4.0-setup.exe` и portable-архив
+> `BackupScheduler-0.4.0-portable-x64.zip` (Windows 10/11, x64).
 
 ## Возможности
 
@@ -43,6 +43,9 @@ Windows GUI приложение на Rust для создания и запус
   приложения.
 - **Сворачивание в трей**: крестик окна не завершает программу — значок в
   системном трее с меню «Открыть» / «Выйти».
+- **Только один экземпляр**: повторный запуск не создаёт копию программы, а
+  показывает её окно (в том числе спрятанное в трее). Иначе два процесса
+  писали бы в один `tasks.json` и дублировали прогоны по расписанию.
 - **Автозагрузка при входе в Windows** — переключатель в шапке окна
   (реестр, раздел `Run` текущего пользователя).
 - **ℹ О программе** — версия, авторство, путь к файлу заданий и краткая
@@ -80,6 +83,11 @@ powershell -ExecutionPolicy Bypass -File installer\build.ps1
 Нужен [Inno Setup 6](https://jrsoftware.org/isinfo.php)
 (`winget install --id JRSoftware.InnoSetup -e`). Флаг `-Zip` дополнительно
 собирает portable-архив, `-SkipBuild` — пересобирает только инсталлятор.
+
+Полный цикл релиза — версия во всех файлах, сборка, артефакты в `website\download\`,
+проверка документации и закачка сайта на FTP — одной командой
+(`powershell -ExecutionPolicy Bypass -File deploy\release.ps1 -SetVersion <версия>`,
+доступы в `.env`): подробности в [Docs/development.md](Docs/development.md).
 
 ## Сборка и запуск
 
