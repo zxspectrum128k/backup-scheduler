@@ -56,11 +56,14 @@ $Download = Join-Path $Root 'website\download'
 # Файлы, где упомянута версия релиза. Cargo.toml — источник истины, он ниже.
 $VersionFiles = @('README.md', 'EULA.txt', 'website\index.html', 'website\llms.txt')
 
-# Якоря для замены: имена артефактов, «версия X», «версии файлов: X», футер.
-# Все четыре — с опережением, поэтому заменяется только сама версия.
+# Anchors for the replacement: artifact names, "version X", "file versions: X", footer.
+# All of them use lookbehind, so only the version itself is replaced. The website page is
+# English with a Russian catalog inside (`i18n-ru` in website\index.html), so the same
+# version is anchored in both languages: "version …" in the markup, "версия …" in the catalog.
 $VersionPatterns = @(
     '(?<=BackupScheduler-)\d+\.\d+\.\d+',
     '(?<=версия )\d+\.\d+\.\d+',
+    '(?<=version )\d+\.\d+\.\d+',
     '(?<=версии файлов: )\d+\.\d+\.\d+',
     '(?<=Backup Scheduler )\d+\.\d+\.\d+'
 )

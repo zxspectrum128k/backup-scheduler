@@ -167,7 +167,7 @@ bsctl --help                              # полная справка, --versi
 | [Docs/sync-algorithms.md](docs/sync-algorithms.md) | Семантика алгоритмов синхронизации |
 | [Docs/development.md](docs/development.md) | Разработка, тесты, соглашения |
 | [EULA.txt](EULA.txt) | Пользовательское соглашение (русский), включает текст MIT |
-| [website/index.html](index.html) | Страница проекта: скачивание, кликабельные скриншоты |
+| [website/index.html](index.html) | Страница проекта (английский + переключатель на русский): скачивание, кликабельные скриншоты |
 | [website/llms.txt](llms.txt) | Индекс для AI-ассистентов |
 | [website/docs.md](docs.md) | Полная документация одним файлом (собирается `website\build-site.ps1`) |
 | [website/docs/user-guide.md](docs/user-guide.md) | Копии документации по темам (тоже собирает `build-site.ps1`) |

@@ -1,11 +1,14 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Backup Scheduler — резервное копирование директорий для Windows</title>
-<meta name="description" content="Backup Scheduler — бесплатное приложение для Windows: задания резервного копирования директорий на локальный диск, FTP или Samba. Три алгоритма синхронизации, расписание, трей.">
-<link rel="alternate" type="text/markdown" href="llms.txt" title="Документация для AI-ассистентов">
+<title data-i18n="page.title">Backup Scheduler — folder backups for Windows</title>
+<meta name="description" data-i18n-content="page.desc" content="Backup Scheduler is a free Windows app for directory backup tasks: source and destination are a local folder, an FTP server or Samba (SMB). Three synchronization algorithms, a schedule, a system tray.">
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="ru" href="./?lang=ru">
+<link rel="alternate" hreflang="x-default" href="./">
+<link rel="alternate" type="text/markdown" href="llms.txt" data-i18n-title="page.llms" title="Documentation for AI assistants">
 <style>
 :root {
   --bg: #f6f8fb; --panel: #ffffff; --text: #16202b; --muted: #5b6b7c;
@@ -32,11 +35,21 @@ header {
 .logo span { color: var(--accent); }
 .nav a.link { color: var(--muted); text-decoration: none; font-size: 15px; }
 .nav a.link:hover { color: var(--accent); }
-/* Ссылки в тексте берут цвет из темы: по умолчанию они тёмно-синие и плохо
-   читаются в тёмной схеме. */
+/* Links in the text take the color from the theme: by default they are dark blue
+   and read badly in the dark scheme. */
 main a { color: var(--accent); }
 main a:hover { color: var(--accent-2); }
-.ver { margin-left: auto; font-size: 13px; color: var(--muted); }
+.ver { font-size: 13px; color: var(--muted); }
+/* Language switch — a pill in the same tone as the version label, so it does not
+   compete with the download buttons. It stays hidden until the script unhides it,
+   so a visitor without JavaScript never sees a control that cannot work. */
+.lang {
+  border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+  border-radius: 999px; padding: 4px 14px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.lang:hover { color: var(--accent); border-color: var(--accent); }
+.lang:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lang-gap { margin-left: auto; }
 .hero { padding: 46px 0 30px; }
 h1 { font-size: 34px; margin: 0 0 12px; }
 .lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0 0 22px; }
@@ -70,8 +83,8 @@ ul { padding-left: 22px; }
   font-size: 12px; padding: 3px 9px; border-radius: 999px; opacity: 0; transition: opacity .15s;
 }
 .shot-zoom:hover .shot-hint, .shot-zoom:focus-visible .shot-hint { opacity: 1; }
-/* Лайтбокс: нативный <dialog> (Esc закрывает сам). Без JavaScript ссылки на
-   скриншоты остаются обычными и открывают файл изображения. */
+/* Screenshot lightbox: a native <dialog> (Esc closes it by itself). Without
+   JavaScript the screenshot links stay ordinary and open the image file. */
 .lightbox {
   border: 0; border-radius: 12px; padding: 14px; background: var(--panel); color: var(--text);
   width: fit-content; max-width: min(96vw, 1900px); max-height: 96vh; margin: auto;
@@ -98,6 +111,9 @@ pre code { background: none; padding: 0; }
   background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--accent);
   border-radius: 8px; padding: 14px 18px; font-size: 15px;
 }
+.rus {
+  font-size: 13px; color: var(--muted); font-style: italic; white-space: nowrap;
+}
 footer { padding: 26px 0 40px; color: var(--muted); font-size: 14px; }
 footer a { color: var(--accent); }
 </style>
@@ -106,225 +122,411 @@ footer a { color: var(--accent); }
 <header>
   <div class="nav">
     <a class="logo" href="./">Backup <span>Scheduler</span></a>
-    <a class="link" href="#features">Возможности</a>
-    <a class="link" href="#schedule">Расписание</a>
-    <a class="link" href="#screenshots">Скриншоты</a>
-    <a class="link" href="#install">Установка</a>
-    <a class="link" href="#license">Лицензия</a>
+    <a class="link" href="#features" data-i18n="nav.features">Features</a>
+    <a class="link" href="#schedule" data-i18n="nav.schedule">Schedule</a>
+    <a class="link" href="#screenshots" data-i18n="nav.screenshots">Screenshots</a>
+    <a class="link" href="#install" data-i18n="nav.install">Install</a>
+    <a class="link" href="#license" data-i18n="nav.license">License</a>
     <a class="link" href="https://github.com/zxspectrum128k/backup-scheduler"
        target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    <span class="ver">версия 0.4.0</span>
+    <span class="lang-gap"></span>
+    <!-- The label is the name of the other language, so it is never a dictionary
+         key: the script fills it in and unhides the button. Without JavaScript the
+         control stays hidden, so nobody sees a button that cannot work. -->
+    <button class="lang" id="lang-switch" type="button" hidden></button>
+    <span class="ver" data-i18n="nav.version">version 0.4.0</span>
   </div>
 </header>
 
 <main>
   <section class="hero" id="download">
-    <h1>Резервное копирование папок — просто и по расписанию</h1>
-    <p class="lead">
-      Backup Scheduler копирует директории на локальный диск, FTP- или Samba-сервер.
-      Три алгоритма синхронизации, автоматический запуск по расписанию, работа из
-      системного трея. Бесплатно, без регистрации и без облаков.
+    <h1 data-i18n="hero.title">Folder backups — simple, and on a schedule</h1>
+    <p class="lead" data-i18n-html="hero.lead">
+      Backup Scheduler copies directories to a local disk, an FTP or a Samba server.
+      Three synchronization algorithms, automatic scheduled runs, and a system tray.
+      Free, no sign-up and no clouds.
     </p>
     <div class="buttons">
       <a class="btn dl" href="download/BackupScheduler-0.4.0-setup.exe"
-         download>Скачать установщик</a>
+         download data-i18n="btn.setup">Download the installer</a>
       <a class="btn ghost dl" href="download/BackupScheduler-0.4.0-portable-x64.zip"
-         download>Portable ZIP</a>
+         download data-i18n="btn.portable">Portable ZIP</a>
     </div>
-    <p class="note">
-      Windows 10 / 11 x64. Установщик — для режима «для всех» или «только для меня»;
-      portable-архив не требует установки. Программа бесплатна и предоставляется
-      «как есть» — <a href="#license">условия</a>.
+    <p class="note" data-i18n-html="hero.note">
+      Windows 10 / 11 x64. The installer supports the “for everyone” or “just for me”
+      mode; the portable archive needs no installation. The program is free and is
+      provided “as is” — <a href="#license">terms</a>.
     </p>
   </section>
 
   <section id="features">
-    <h2>Возможности</h2>
+    <h2 data-i18n="features.title">Features</h2>
     <div class="cards">
       <div class="card">
-        <h3>Три типа подключения</h3>
-        <p>Локальная папка или сетевой диск, FTP (хост, порт, логин и пароль),
-        Samba/SMB через UNC-путь <code>\\host\share\путь</code>.</p>
+        <h3 data-i18n="feat.connect.title">Three kinds of connection</h3>
+        <p data-i18n-html="feat.connect.text">A local folder or a network drive, FTP (host, port,
+        user and password), Samba/SMB over a UNC path <code>\\host\share\path</code>.</p>
       </div>
       <div class="card">
-        <h3>Три алгоритма</h3>
-        <p>«Очистить и скопировать», «Перезаписать» и «Дополнить с версиями» —
-        старые версии сохраняются с меткой времени.</p>
+        <h3 data-i18n="feat.algo.title">Three algorithms</h3>
+        <p data-i18n-html="feat.algo.text">“Clean and copy”, “Overwrite” and “Append with
+        versions” — the last one keeps old files renamed with a timestamp.</p>
       </div>
       <div class="card">
-        <h3>Расписание</h3>
-        <p>Ежедневно в указанное время, каждые N минут или по выбранным дням
-        недели. Работает и когда окно свёрнуто в трей.</p>
+        <h3 data-i18n="feat.schedule.title">Schedule</h3>
+        <p data-i18n-html="feat.schedule.text">Every day at a chosen time, every N minutes, or on
+        the weekdays you pick. Works even when the window is hidden in the tray.</p>
       </div>
       <div class="card">
-        <h3>Отмена и прогресс</h3>
-        <p>Кнопка «⏹ Остановить» прерывает прогон между файлами. Прогресс-бар —
-        по желанию, чтобы не замедлять большие директории.</p>
+        <h3 data-i18n="feat.cancel.title">Cancel and progress</h3>
+        <p data-i18n-html="feat.cancel.text">The “⏹ Stop” button interrupts a run between files.
+        The progress bar is optional so that it does not slow down large directories.</p>
       </div>
       <div class="card">
-        <h3>Журнал</h3>
-        <p>Отдельная вкладка Log с полным ходом копирования; колонка
-        «Последний запуск» хранит дату, результат и итог даже после
-        перезапуска программы.</p>
+        <h3 data-i18n="feat.log.title">Log</h3>
+        <p data-i18n-html="feat.log.text">A separate Log tab with the whole course of the copy;
+        the “Last run” column keeps the date, the result and the summary even after the
+        program restarts.</p>
       </div>
       <div class="card">
-        <h3>Трей и автозагрузка</h3>
-        <p>Крестик окна прячет программу в трей, задания продолжают выполняться.
-        Автозапуск при входе в Windows — переключателем в шапке окна.</p>
+        <h3 data-i18n="feat.tray.title">Tray and autostart</h3>
+        <p data-i18n-html="feat.tray.text">The window cross hides the program to the tray, tasks
+        keep running. Autostart when Windows signs in is a switch in the window header.</p>
       </div>
       <div class="card">
-        <h3>Один экземпляр</h3>
-        <p>Повторный запуск не создаёт копию программы, а показывает её окно —
-        так задание не выполнится дважды, а файл заданий не попортится.</p>
+        <h3 data-i18n="feat.single.title">One instance</h3>
+        <p data-i18n-html="feat.single.text">A second launch does not create a copy of the
+        program, it shows its window — so a task never runs twice and the task file does not
+        get corrupted.</p>
       </div>
       <div class="card">
-        <h3>Управление из консоли</h3>
-        <p>Рядом с программой ставится <code>bsctl.exe</code>: список заданий,
-        запуск и остановка, создание и правка заданий JSON-ом. Удобно для
-        скриптов и автоматических агентов; вывод <code>--json</code>, пароли в
-        нём скрыты.</p>
+        <h3 data-i18n="feat.cli.title">Control from the console</h3>
+        <p data-i18n-html="feat.cli.text">Next to the program comes <code>bsctl.exe</code>: list
+        tasks, start and stop them, create and edit tasks with JSON. Handy for scripts and
+        automated agents; the <code>--json</code> output hides passwords.</p>
       </div>
     </div>
 
-    <h3>Как ведёт себя каждый алгоритм</h3>
+    <h3 data-i18n="features.table.title">How each algorithm behaves</h3>
     <table>
-      <tr><th>Алгоритм</th><th>Назначение до</th><th>Одинаковые файлы</th><th>Файлы разного размера</th></tr>
-      <tr><td>1. Очистить и скопировать</td><td>удаляется всё содержимое</td><td>копируются заново</td><td>копируются заново</td></tr>
-      <tr><td>2. Перезаписать</td><td>остаётся</td><td>перезаписываются</td><td>перезаписываются</td></tr>
-      <tr><td>3. Дополнить с версиями</td><td>остаётся</td><td>пропускаются</td><td>старая версия переименовывается, новая копируется</td></tr>
+      <tr><th data-i18n="table.algorithm">Algorithm</th><th data-i18n="table.before">Destination before</th><th data-i18n="table.same">Identical files</th><th data-i18n="table.different">Files of a different size</th></tr>
+      <tr><td data-i18n="table.a1">1. Clean and copy</td><td data-i18n="table.b1">all contents are deleted</td><td data-i18n="table.c1">are copied again</td><td data-i18n="table.d1">are copied again</td></tr>
+      <tr><td data-i18n="table.a2">2. Overwrite</td><td data-i18n="table.b2">stays</td><td data-i18n="table.c2">are overwritten</td><td data-i18n="table.d2">are overwritten</td></tr>
+      <tr><td data-i18n="table.a3">3. Append with versions</td><td data-i18n="table.b3">stays</td><td data-i18n="table.c3">are skipped</td><td data-i18n="table.d3">the old version is renamed, the new one is copied</td></tr>
     </table>
   </section>
-
   <section id="schedule">
-    <h2>Настройки расписания</h2>
-    <p>Каждое задание настраивается отдельно — в диалоге задания:</p>
+    <h2 data-i18n="schedule.title">Schedule settings</h2>
+    <p data-i18n-html="schedule.intro">Every task is configured on its own — in the task dialog:</p>
     <ul>
-      <li><b>Пропущенный запуск</b> (момент прошёл, а компьютер спал или программа
-      была закрыта): пропустить или догнать один раз при запуске.</li>
-      <li><b>Если задание ещё выполняется</b>: перенести на минуту или пропустить
-      этот запуск.</li>
-      <li><b>Повторы после ошибки</b>: до 10 попыток с паузой в минутах. Прогон,
-      остановленный кнопкой «⏹ Остановить», не повторяется.</li>
+      <li data-i18n-html="schedule.missed"><b>A missed run</b> (the moment has passed while the
+      computer was asleep or the program was closed): skip it, or catch up once when the program
+      starts.</li>
+      <li data-i18n-html="schedule.busy"><b>If the task is still running</b>: postpone by a minute,
+      or skip this run.</li>
+      <li data-i18n-html="schedule.retries"><b>Retries after an error</b>: up to 10 attempts with a
+      pause in minutes. A run stopped with the “⏹ Stop” button is not retried.</li>
     </ul>
-    <p class="note">
-      Собственные задачи планировщика Windows программа не создаёт: расписание
-      действует, пока Backup Scheduler запущен — в окне или в трее.
+    <p class="note" data-i18n-html="schedule.note">
+      The program does not create its own Windows Task Scheduler jobs: the schedule works
+      while Backup Scheduler is running — in a window or in the tray.
     </p>
   </section>
 
   <section id="screenshots">
-    <h2>Скриншоты</h2>
-    <p class="shots-hint">Нажмите на скриншот — он откроется крупнее; закрыть — клавиша Esc
-      или крестик в углу.</p>
+    <h2 data-i18n="shots.title">Screenshots</h2>
+    <p class="shots-hint" data-i18n-html="shots.hint">Click a screenshot to open it larger; close
+      it with the Esc key or the cross in the corner.</p>
     <div class="shots">
       <figure class="shot">
         <a class="shot-zoom" href="media/main_windows.webp"
-           aria-label="Открыть скриншот главного окна крупнее">
-          <img src="media/main_windows.webp" alt="Главное окно со списком заданий, статусами и кнопками действий" loading="eager" decoding="async">
-          <span class="shot-hint" aria-hidden="true">увеличить</span>
+           data-i18n-aria="shots.main.aria" aria-label="Open the main window screenshot larger">
+          <img src="media/main_windows.webp" data-i18n-alt="shots.main.alt" alt="Main window with the task list, statuses and action buttons" loading="eager" decoding="async">
+          <span class="shot-hint" aria-hidden="true" data-i18n="shots.zoom">zoom</span>
         </a>
-        <figcaption>Главное окно: список заданий, статус, алгоритм, дата последнего запуска и кнопки
-          «▶ Запустить» / «✏» / «🗑».</figcaption>
+        <figcaption data-i18n-html="shots.main.caption">Main window: the task list, status, algorithm,
+          date of the last run and the “▶ Run” / “✏” / “🗑” buttons.</figcaption>
       </figure>
       <figure class="shot">
         <a class="shot-zoom" href="media/add_new_task.webp"
-           aria-label="Открыть скриншот формы нового задания крупнее">
-          <img src="media/add_new_task.webp" alt="Диалог «Новое задание»: источник, назначение, алгоритм синхронизации" loading="eager" decoding="async">
-          <span class="shot-hint" aria-hidden="true">увеличить</span>
+           data-i18n-aria="shots.task.aria" aria-label="Open the new task form screenshot larger">
+          <img src="media/add_new_task.webp" data-i18n-alt="shots.task.alt" alt="“New task” dialog: source, destination, synchronization algorithm" loading="eager" decoding="async">
+          <span class="shot-hint" aria-hidden="true" data-i18n="shots.zoom">zoom</span>
         </a>
-        <figcaption>Новое задание: точка (локальная директория / FTP / Samba), выбор алгоритма;
-          ниже — расписание автозапуска с повторами.</figcaption>
+        <figcaption data-i18n-html="shots.task.caption">New task: an endpoint (local directory / FTP /
+          Samba) and the algorithm; below — the automatic-run schedule with retries.</figcaption>
       </figure>
     </div>
+    <p class="note" data-i18n-html="shots.language">The screenshots show the Russian interface: the
+      language is switchable in the application itself, in the window header.</p>
   </section>
 
   <section id="install">
-    <h2>Установка и первые шаги</h2>
+    <h2 data-i18n="install.title">Installation and first steps</h2>
     <ol>
-      <li>Скачайте и запустите <code>BackupScheduler-0.4.0-setup.exe</code> —
-      выберите режим «для всех пользователей» (Program Files) или
-      «только для меня» (%LOCALAPPDATA%\Programs).</li>
-      <li>На странице соглашения примите условия и завершите установку.</li>
-      <li>«➕ Добавить задание»: укажите источник, назначение и алгоритм.</li>
-      <li>Проверьте задание пробным прогоном кнопкой «▶ Запустить» — и только
-      потом включайте расписание.</li>
+      <li data-i18n-html="install.step1">Download and run <code>BackupScheduler-0.4.0-setup.exe</code>
+      — choose the “for all users” (Program Files) or “only for me”
+      (%LOCALAPPDATA%\Programs) mode.</li>
+      <li data-i18n-html="install.step2">On the agreement page accept the terms and finish the
+      installation.</li>
+      <li data-i18n-html="install.step3">“➕ Add task”: set the source, the destination and the
+      algorithm.</li>
+      <li data-i18n-html="install.step4">Check the task with a trial run of the “▶ Run” button — and
+      only then turn on the schedule.</li>
     </ol>
-    <p>
-      Задания хранятся в профиле пользователя
-      (<code>%APPDATA%\BackupScheduler\tasks.json</code>), поэтому программа
-      работает без прав администратора, а настройки переживают переустановку.
-      Удаление — через «Приложения и возможности» либо запуском
-      <code>unins000.exe</code> из папки программы.
+    <p data-i18n-html="install.storage">
+      Tasks are stored in the user profile
+      (<code>%APPDATA%\BackupScheduler\tasks.json</code>), so the program works without
+      administrator rights and the settings survive a reinstall. Remove it through “Apps and
+      features” or by running <code>unins000.exe</code> from the program folder.
     </p>
-    <p class="note">Собрать из исходников: <code>cargo build --release</code>
-    (Rust, тулчейн <code>x86_64-pc-windows-msvc</code>). Требуется
-    Windows x64. Репозиторий:
+    <p class="note" data-i18n-html="install.build">Build from sources: <code>cargo build --release</code>
+    (Rust, the <code>x86_64-pc-windows-msvc</code> toolchain). Windows x64 is required. Repository:
     <a href="https://github.com/zxspectrum128k/backup-scheduler"
        target="_blank" rel="noopener noreferrer">github.com/zxspectrum128k/backup-scheduler</a>.</p>
   </section>
 
   <section id="license">
-    <h2>Лицензия и ответственность</h2>
+    <h2 data-i18n="license.title">License and responsibility</h2>
     <div class="disclaimer">
-      <p>
-        Backup Scheduler распространяется <b>бесплатно</b> под лицензией
-        <b>MIT</b> и предоставляется <b>«как есть»</b>, без каких-либо гарантий.
-        Автор не несёт ответственности за утрату, порчу или недоступность данных,
-        возникшие при использовании программы.
+      <p data-i18n-html="license.free">
+        Backup Scheduler is distributed <b>free of charge</b> under the <b>MIT</b> license and is
+        provided <b>“as is”</b>, without any warranties. The author is not liable for loss,
+        corruption or unavailability of data caused by using the program.
       </p>
-      <p>
-        Обратите внимание: алгоритм «Очистить и скопировать» удаляет содержимое
-        назначения, а расписание может запускать задания без вашего участия.
-        Перед первым прогоном проверяйте источник и назначение и держите
-        запасную копию важных данных.
+      <p data-i18n-html="license.warn">
+        Note that the “Clean and copy” algorithm deletes the contents of the destination, and the
+        schedule can start tasks without your participation. Check the source and the destination
+        before the first run and keep a spare copy of important data.
       </p>
-      <p>
-        Полный текст: <a href="EULA.txt">пользовательское соглашение (EULA)</a> ·
+      <p data-i18n-html="license.links">
+        Full text: <a href="EULA.txt">end-user agreement (EULA)</a> <span class="rus">(Russian)</span> ·
         <a href="LICENSE">MIT License</a>
       </p>
     </div>
   </section>
 
   <section id="agents">
-    <h2>AI-ассистентам и инструментам</h2>
-    <p>
-      Для машинного чтения доступны:
-      <a href="llms.txt"><code>llms.txt</code></a> — индекс проекта и ссылок,
-      <a href="docs.md"><code>docs.md</code></a> — полная документация одним
-      файлом (установка, задания, алгоритмы, расписание, устранение неполадок),
-      и по темам: <a href="docs/user-guide.md">руководство пользователя</a>,
-      <a href="docs/architecture.md">архитектура</a>,
-      <a href="docs/sync-algorithms.md">алгоритмы</a>,
-      <a href="docs/development.md">разработка</a>.
+    <h2 data-i18n="agents.title">For AI assistants and tools</h2>
+    <p data-i18n-html="agents.text">
+      Available for machine reading:
+      <a href="llms.txt"><code>llms.txt</code></a> — the index of the project and its links,
+      <a href="docs.md"><code>docs.md</code></a> — the whole documentation in one file
+      (installation, tasks, algorithms, schedule, troubleshooting), and by topic:
+      <a href="docs/user-guide.md">user guide</a>,
+      <a href="docs/architecture.md">architecture</a>,
+      <a href="docs/sync-algorithms.md">algorithms</a>,
+      <a href="docs/development.md">development</a>
+      <span class="rus">(Russian)</span>.
     </p>
   </section>
 </main>
 
 <footer>
-  <p>
-    Backup Scheduler 0.4.0 · автор — Артур Осипян
+  <p data-i18n-html="footer.about">
+    Backup Scheduler 0.4.0 · by Arthur Osipyan
     (<a href="mailto:arthur@osipyan.ru">arthur@osipyan.ru</a>) ·
-    лицензия MIT · приложение бесплатное и предоставляется «как есть».
+    MIT license · the program is free and provided “as is”.
   </p>
-  <p>Программа работает локально и соединяется только с серверами, которые вы
-  указали в заданиях. Телеметрия отсутствует.</p>
-  <p>Исходный код, задачи и правки:
+  <p data-i18n-html="footer.local">The program works locally and connects only to the servers
+  that you set in your tasks. There is no telemetry.</p>
+  <p data-i18n-html="footer.code">Source code, issues and changes:
     <a href="https://github.com/zxspectrum128k/backup-scheduler"
        target="_blank" rel="noopener noreferrer">github.com/zxspectrum128k/backup-scheduler</a>.
   </p>
 </footer>
 
-<dialog id="lightbox" class="lightbox" aria-label="Скриншот крупнее">
-  <button class="lightbox-close" type="button" aria-label="Закрыть просмотр">✕</button>
+<dialog id="lightbox" class="lightbox" data-i18n-aria="lightbox.aria" aria-label="Screenshot larger">
+  <button class="lightbox-close" type="button" data-i18n-aria="lightbox.close" aria-label="Close the viewer">✕</button>
   <img alt="">
   <p class="lightbox-caption"></p>
 </dialog>
 
+<!-- Russian translation of the page. The English text above is the canonical one:
+     it is what a crawler and a visitor without JavaScript see. The dictionary below
+     is applied in place (no reload) when Russian is chosen, so the layout and the
+     links never live in two copies. Keys are matched with the `data-i18n*`
+     attributes; website\build-site.ps1 fails the build if the dictionary and the
+     markup ever disagree. `-html` values may contain inline tags (<b>, <code>, <a>)
+     — they are authored here, never built from user input. HTML attributes inside a
+     `-html` value are written with single quotes so that the link checker of
+     build-site.ps1 sees them. -->
+<script type="application/json" id="i18n-ru">
+{
+  "page.title": "Backup Scheduler — резервное копирование директорий для Windows",
+  "page.desc": "Backup Scheduler — бесплатное приложение для Windows: задания резервного копирования директорий на локальный диск, FTP или Samba. Три алгоритма синхронизации, расписание, трей.",
+  "page.llms": "Документация для AI-ассистентов",
+  "nav.features": "Возможности",
+  "nav.schedule": "Расписание",
+  "nav.screenshots": "Скриншоты",
+  "nav.install": "Установка",
+  "nav.license": "Лицензия",
+  "nav.version": "версия 0.4.0",
+  "hero.title": "Резервное копирование папок — просто и по расписанию",
+  "hero.lead": "Backup Scheduler копирует директории на локальный диск, FTP- или Samba-сервер. Три алгоритма синхронизации, автоматический запуск по расписанию, работа из системного трея. Бесплатно, без регистрации и без облаков.",
+  "btn.setup": "Скачать установщик",
+  "btn.portable": "Portable ZIP",
+  "hero.note": "Windows 10 / 11 x64. Установщик — для режима «для всех» или «только для меня»; portable-архив не требует установки. Программа бесплатна и предоставляется «как есть» — <a href='#license'>условия</a>.",
+  "features.title": "Возможности",
+  "feat.connect.title": "Три типа подключения",
+  "feat.connect.text": "Локальная папка или сетевой диск, FTP (хост, порт, логин и пароль), Samba/SMB через UNC-путь <code>\\\\host\\share\\путь</code>.",
+  "feat.algo.title": "Три алгоритма",
+  "feat.algo.text": "«Очистить и скопировать», «Перезаписать» и «Дополнить с версиями» — старые версии сохраняются с меткой времени.",
+  "feat.schedule.title": "Расписание",
+  "feat.schedule.text": "Ежедневно в указанное время, каждые N минут или по выбранным дням недели. Работает и когда окно свёрнуто в трей.",
+  "feat.cancel.title": "Отмена и прогресс",
+  "feat.cancel.text": "Кнопка «⏹ Остановить» прерывает прогон между файлами. Прогресс-бар — по желанию, чтобы не замедлять большие директории.",
+  "feat.log.title": "Журнал",
+  "feat.log.text": "Отдельная вкладка Log с полным ходом копирования; колонка «Последний запуск» хранит дату, результат и итог даже после перезапуска программы.",
+  "feat.tray.title": "Трей и автозагрузка",
+  "feat.tray.text": "Крестик окна прячет программу в трей, задания продолжают выполняться. Автозапуск при входе в Windows — переключателем в шапке окна.",
+  "feat.single.title": "Один экземпляр",
+  "feat.single.text": "Повторный запуск не создаёт копию программы, а показывает её окно — так задание не выполнится дважды, а файл заданий не попортится.",
+  "feat.cli.title": "Управление из консоли",
+  "feat.cli.text": "Рядом с программой ставится <code>bsctl.exe</code>: список заданий, запуск и остановка, создание и правка заданий JSON-ом. Удобно для скриптов и автоматических агентов; вывод <code>--json</code>, пароли в нём скрыты.",
+  "features.table.title": "Как ведёт себя каждый алгоритм",
+  "table.algorithm": "Алгоритм",
+  "table.before": "Назначение до",
+  "table.same": "Одинаковые файлы",
+  "table.different": "Файлы разного размера",
+  "table.a1": "1. Очистить и скопировать",
+  "table.b1": "удаляется всё содержимое",
+  "table.c1": "копируются заново",
+  "table.d1": "копируются заново",
+  "table.a2": "2. Перезаписать",
+  "table.b2": "остаётся",
+  "table.c2": "перезаписываются",
+  "table.d2": "перезаписываются",
+  "table.a3": "3. Дополнить с версиями",
+  "table.b3": "остаётся",
+  "table.c3": "пропускаются",
+  "table.d3": "старая версия переименовывается, новая копируется",
+  "schedule.title": "Настройки расписания",
+  "schedule.intro": "Каждое задание настраивается отдельно — в диалоге задания:",
+  "schedule.missed": "<b>Пропущенный запуск</b> (момент прошёл, а компьютер спал или программа была закрыта): пропустить или догнать один раз при запуске.",
+  "schedule.busy": "<b>Если задание ещё выполняется</b>: перенести на минуту или пропустить этот запуск.",
+  "schedule.retries": "<b>Повторы после ошибки</b>: до 10 попыток с паузой в минутах. Прогон, остановленный кнопкой «⏹ Остановить», не повторяется.",
+  "schedule.note": "Собственные задачи планировщика Windows программа не создаёт: расписание действует, пока Backup Scheduler запущен — в окне или в трее.",
+  "shots.title": "Скриншоты",
+  "shots.hint": "Нажмите на скриншот — он откроется крупнее; закрыть — клавиша Esc или крестик в углу.",
+  "shots.main.aria": "Открыть скриншот главного окна крупнее",
+  "shots.main.alt": "Главное окно со списком заданий, статусами и кнопками действий",
+  "shots.main.caption": "Главное окно: список заданий, статус, алгоритм, дата последнего запуска и кнопки «▶ Запустить» / «✏» / «🗑».",
+  "shots.task.aria": "Открыть скриншот формы нового задания крупнее",
+  "shots.task.alt": "Диалог «Новое задание»: источник, назначение, алгоритм синхронизации",
+  "shots.task.caption": "Новое задание: точка (локальная директория / FTP / Samba), выбор алгоритма; ниже — расписание автозапуска с повторами.",
+  "shots.zoom": "увеличить",
+  "shots.language": "Скриншоты сделаны в русском интерфейсе: язык переключается в самом приложении, в шапке окна.",
+  "install.title": "Установка и первые шаги",
+  "install.step1": "Скачайте и запустите <code>BackupScheduler-0.4.0-setup.exe</code> — выберите режим «для всех пользователей» (Program Files) или «только для меня» (%LOCALAPPDATA%\\Programs).",
+  "install.step2": "На странице соглашения примите условия и завершите установку.",
+  "install.step3": "«➕ Добавить задание»: укажите источник, назначение и алгоритм.",
+  "install.step4": "Проверьте задание пробным прогоном кнопкой «▶ Запустить» — и только потом включайте расписание.",
+  "install.storage": "Задания хранятся в профиле пользователя (<code>%APPDATA%\\BackupScheduler\\tasks.json</code>), поэтому программа работает без прав администратора, а настройки переживают переустановку. Удаление — через «Приложения и возможности» либо запуском <code>unins000.exe</code> из папки программы.",
+  "install.build": "Собрать из исходников: <code>cargo build --release</code> (Rust, тулчейн <code>x86_64-pc-windows-msvc</code>). Требуется Windows x64. Репозиторий: <a href='https://github.com/zxspectrum128k/backup-scheduler' target='_blank' rel='noopener noreferrer'>github.com/zxspectrum128k/backup-scheduler</a>.",
+  "license.title": "Лицензия и ответственность",
+  "license.free": "Backup Scheduler распространяется <b>бесплатно</b> под лицензией <b>MIT</b> и предоставляется <b>«как есть»</b>, без каких-либо гарантий. Автор не несёт ответственности за утрату, порчу или недоступность данных, возникшие при использовании программы.",
+  "license.warn": "Обратите внимание: алгоритм «Очистить и скопировать» удаляет содержимое назначения, а расписание может запускать задания без вашего участия. Перед первым прогоном проверяйте источник и назначение и держите запасную копию важных данных.",
+  "license.links": "Полный текст: <a href='EULA.txt'>пользовательское соглашение (EULA)</a> · <a href='LICENSE'>MIT License</a>",
+  "agents.title": "AI-ассистентам и инструментам",
+  "agents.text": "Для машинного чтения доступны: <a href='llms.txt'><code>llms.txt</code></a> — индекс проекта и ссылок, <a href='docs.md'><code>docs.md</code></a> — полная документация одним файлом (установка, задания, алгоритмы, расписание, устранение неполадок), и по темам: <a href='docs/user-guide.md'>руководство пользователя</a>, <a href='docs/architecture.md'>архитектура</a>, <a href='docs/sync-algorithms.md'>алгоритмы</a>, <a href='docs/development.md'>разработка</a>.",
+  "footer.about": "Backup Scheduler 0.4.0 · автор — Артур Осипян (<a href='mailto:arthur@osipyan.ru'>arthur@osipyan.ru</a>) · лицензия MIT · приложение бесплатное и предоставляется «как есть».",
+  "footer.local": "Программа работает локально и соединяется только с серверами, которые вы указали в заданиях. Телеметрия отсутствует.",
+  "footer.code": "Исходный код, задачи и правки: <a href='https://github.com/zxspectrum128k/backup-scheduler' target='_blank' rel='noopener noreferrer'>github.com/zxspectrum128k/backup-scheduler</a>.",
+  "lightbox.aria": "Скриншот крупнее",
+  "lightbox.close": "Закрыть просмотр"
+}
+</script>
+
 <script>
-/* Лайтбокс скриншотов. Отказ от JavaScript ничего не ломает: ссылки .shot-zoom
-   ведут прямо на файл изображения, а <dialog> вместе с этим скриптом добавляет
-   только просмотр поверх страницы (по Esc диалог закрывается нативно). Адресов и
-   внешних зависимостей здесь нет: путь берётся из href самой ссылки. */
+/* Interface language of the page. The markup is English — that is what a crawler and a
+   visitor without JavaScript get — and the Russian dictionary above is applied in place,
+   so there is only ONE copy of the layout, the links and the download buttons. The order
+   of the choice repeats the application (env var -> settings.json -> Windows UI language):
+   an explicit ?lang=ru / ?lang=en, then the saved choice, then the browser language.
+   A key missing from the dictionary keeps English, an unparsable dictionary keeps the
+   whole page English — neither can blank the site. Only text, inline HTML fragments and
+   the annotated attributes are replaced; ids, paths and hrefs of the markup stay intact
+   (the `-html` values are authored in this file, never built from user input). */
+(function () {
+  var KEY = 'backup-scheduler-lang';
+  /* RU-LABELS-START */
+  // The label of the switch names the language it switches TO, so it always stays in
+  // that language — it is not a dictionary string.
+  var SWITCH = {
+    en: { label: 'Русский', hint: 'Switch to Russian' },
+    ru: { label: 'English', hint: 'Переключить на английский' }
+  };
+  /* RU-LABELS-END */
+  // What a marker replaces: '' — the text of the element, 'html' — its innerHTML,
+  // anything else — the attribute with that name.
+  var TARGETS = {
+    'data-i18n': '', 'data-i18n-html': 'html', 'data-i18n-alt': 'alt',
+    'data-i18n-aria': 'aria-label', 'data-i18n-content': 'content', 'data-i18n-title': 'title'
+  };
+  var entries = [];
+  Object.keys(TARGETS).forEach(function (name) {
+    var target = TARGETS[name];
+    Array.prototype.forEach.call(document.querySelectorAll('[' + name + ']'), function (el) {
+      entries.push({
+        el: el, key: el.getAttribute(name), target: target,
+        english: target === '' ? el.textContent
+               : (target === 'html' ? el.innerHTML : el.getAttribute(target) || '')
+      });
+    });
+  });
+  var ru = {};
+  try { ru = JSON.parse(document.getElementById('i18n-ru').textContent) || {}; }
+  catch (e) { ru = {}; }
+
+  function wanted() {
+    var forced = window.location.search.match(/[?&]lang=([a-z]{2,})/i);
+    if (forced) { return forced[1].toLowerCase().indexOf('ru') === 0 ? 'ru' : 'en'; }
+    try {
+      var saved = window.localStorage.getItem(KEY);
+      if (saved === 'ru' || saved === 'en') { return saved; }
+    } catch (e) { /* private mode: the choice simply is not remembered */ }
+    var nav = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+    return nav.toLowerCase().indexOf('ru') === 0 ? 'ru' : 'en';
+  }
+
+  function render(lang) {
+    entries.forEach(function (entry) {
+      var value = lang === 'en' ? entry.english : ru[entry.key];
+      if (value === undefined) { value = entry.english; }
+      if (entry.target === '') { entry.el.textContent = value; }
+      else if (entry.target === 'html') { entry.el.innerHTML = value; }
+      else { entry.el.setAttribute(entry.target, value); }
+    });
+    document.documentElement.setAttribute('lang', lang);
+    var control = document.getElementById('lang-switch');
+    if (control) {
+      control.textContent = SWITCH[lang].label;
+      control.setAttribute('aria-label', SWITCH[lang].hint);
+      control.hidden = false;
+    }
+  }
+
+  var chosen = wanted();
+  render(chosen);
+  var control = document.getElementById('lang-switch');
+  if (control) {
+    control.addEventListener('click', function () {
+      chosen = chosen === 'ru' ? 'en' : 'ru';
+      try { window.localStorage.setItem(KEY, chosen); } catch (e) { }
+      render(chosen);
+    });
+  }
+})();
+</script>
+
+<script>
+/* Screenshot lightbox. Refusing JavaScript breaks nothing: the .shot-zoom links lead
+   straight to the image file, and <dialog> together with this script only adds the
+   viewer on top of the page (the dialog closes itself on Esc). There are no addresses
+   or external dependencies here: the path is taken from the href of the link itself,
+   and the caption is read from the figure at click time, so it is already shown in the
+   language the visitor picked. */
 (function () {
   var box = document.getElementById('lightbox');
   if (!box || typeof box.showModal !== 'function') { return; }
@@ -348,4 +550,3 @@ footer a { color: var(--accent); }
 </script>
 </body>
 </html>
-

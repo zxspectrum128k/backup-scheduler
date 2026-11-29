@@ -16,7 +16,11 @@
                              тот же путь живёт в docs\;
       3) EULA.txt, LICENSE — копии лицензионных текстов для страницы и llms.txt;
       4) проверка          — все относительные ссылки index.html и markdown-файлов
-                             сайта, артефакты download\ и media\.
+                             сайта, артефакты download\ и media\;
+      5) перевод страницы  — каталог `i18n-ru` в index.html покрывает все ключи
+                             `data-i18n*`, лишних ключей в нём нет, и вне каталога
+                             кириллицы не осталось (то же, для чего в src\lang.rs
+                             тест en_table_covers_all_ru_keys).
 
     Домен нигде не зашит: и страница, и документация, и llms.txt ссылаются на
     файлы относительными путями, поэтому каталог website\ работает при выкладке
@@ -132,7 +136,9 @@ foreach ($name in 'EULA.txt', 'LICENSE') {
 $warnings = @()
 
 $html = Read-Utf8 (Join-Path $Website 'index.html')
-$refs = [regex]::Matches($html, '(?:href|src)="([^"]+)"') | ForEach-Object { $_.Groups[1].Value } |
+# Кавычки бывают и двойные (разметка), и одинарные (HTML-фрагменты внутри каталога
+# перевода `i18n-ru`) — битая ссылка в таком фрагменте так же ведёт на 404.
+$refs = [regex]::Matches($html, '(?:href|src)=["'']([^"'' ]+)["'']') | ForEach-Object { $_.Groups[1].Value } |
     Where-Object { $_ -and $_ -notmatch '^(https?:|mailto:|#|\./|\{\{)' } | Sort-Object -Unique
 foreach ($ref in $refs) {
     if (-not (Test-Path -LiteralPath (Join-Path $Website ($ref -replace '/', '\')))) {
@@ -141,6 +147,74 @@ foreach ($ref in $refs) {
         } else {
             $warnings += "битая ссылка страницы: $ref"
         }
+    }
+}
+
+# --- 5) перевод страницы: каталог обязан покрывать разметку --------------------
+# Английский текст живёт в разметке index.html (его видят поисковик и посетитель без
+# JavaScript), русский — в JSON-каталоге `i18n-ru`, который подмешивается на лету.
+# Второй копии страницы нет, разъехаться языки могут только ключами: за этим следит
+# проверка ниже — это сайт-аналог теста en_table_covers_all_ru_keys из src\lang.rs.
+$Page = Join-Path $Website 'index.html'
+$PageBytes = [System.IO.File]::ReadAllBytes($Page)
+if ($PageBytes.Length -ge 3 -and $PageBytes[0] -eq 0xEF -and $PageBytes[1] -eq 0xBB -and $PageBytes[2] -eq 0xBF) {
+    $warnings += 'index.html начинается с BOM — файлы сайта обязаны быть UTF-8 без BOM'
+}
+
+$Open = '<script type="application/json" id="i18n-ru">'
+$openAt = $html.IndexOf($Open)
+$Catalog = [regex]::Match($html, '(?s)<script type="application/json" id="i18n-ru">\s*(.*?)\s*</script>')
+$translated = 0
+if ($openAt -lt 0 -or -not $Catalog.Success) {
+    $warnings += 'в index.html нет каталога перевода <script type="application/json" id="i18n-ru">'
+} else {
+    # Границы считаем по индексам: Match.PreMatchingString в PowerShell приходит пустым.
+    $markup = $html.Substring(0, $openAt)
+    $tail = $html.Substring($html.IndexOf('</script>', $openAt))
+    $ru = $null
+    try { $ru = ConvertFrom-Json $Catalog.Groups[1].Value }
+    catch { $warnings += "index.html: каталог перевода не разбирается как JSON: $($_.Exception.Message)" }
+    if ($null -ne $ru) {
+        $keys = @($ru.PSObject.Properties.Name)
+        $used = @([regex]::Matches($markup, 'data-i18n(?:-[a-z]+)?="([^"]+)"') |
+            ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+        foreach ($key in $used) {
+            if ($keys -notcontains $key) { $warnings += "index.html: ключ «$key» требует разметка, а в каталоге перевода его нет" }
+        }
+        foreach ($key in $keys) {
+            if ($used -notcontains $key) { $warnings += "index.html: ключ «$key» есть в каталоге перевода, но разметка его не использует" }
+        }
+        $translated = $keys.Count
+    }
+    # Новый вид маркера (например data-i18n-placeholder) легко забыть прописать в
+    # TARGETS скрипта: строка молча останется английской. Сверяем имена.
+    $kinds = @([regex]::Matches($markup, '\b(data-i18n[a-z-]*)=') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    $handled = @([regex]::Matches($tail, "'(data-i18n[a-z-]*)'\s*:") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    foreach ($kind in $kinds) {
+        if ($handled -notcontains $kind) { $warnings += "index.html: маркер «$kind» есть в разметке, но скрипт перевода его не обрабатывает (TARGETS)" }
+    }
+    # Фрагменты с innerHTML обязаны совпадать по набору тегов: иначе перевод теряет
+    # <code> или <a> и абзац на русском выглядит иначе, чем на английском. Исключение —
+    # пометка `.rus` («документация только на русском»): в русском тексте она не нужна.
+    if ($null -ne $ru) {
+        foreach ($key in $keys) {
+            $en = [regex]::Match($markup, "(?s)<(?<tag>[a-z0-9]+)[^>]*data-i18n-html=`"$key`"[^>]*>(?<inner>.*?)</\k<tag>>")
+            if (-not $en.Success) { continue }
+            $ruValue = [string]$ru.$key
+            $enInner = [regex]::Replace($en.Groups['inner'].Value, '(?s)<span class="rus">.*?</span>', '')
+            $enTags = @([regex]::Matches($enInner, '<[a-z]+') | ForEach-Object { $_.Value } | Sort-Object)
+            $ruTags = @([regex]::Matches($ruValue, '<[a-z]+') | ForEach-Object { $_.Value } | Sort-Object)
+            if (Compare-Object $enTags $ruTags) {
+                $warnings += "index.html: ключ «$key» — в русском фрагменте другие теги: «$($enTags -join '')» против «$($ruTags -join '')»"
+            }
+        }
+    }
+    # Кириллица вне каталога = незакрытая ключом строка. Исключение — подпись
+    # переключателя: она всегда называется на том языке, в который переключает.
+    $outside = $markup + ($tail -replace '(?s)/\* RU-LABELS-START \*/.*?RU-LABELS-END \*/', '')
+    $cyrillic = @([regex]::Matches($outside, '[\u0400-\u04FF]+') | ForEach-Object { $_.Value } | Select-Object -First 3)
+    if ($cyrillic.Count) {
+        $warnings += "index.html: текст вне каталога перевода («$($cyrillic -join ' ')») — вынеси его в ключ data-i18n*"
     }
 }
 
@@ -172,6 +246,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $Website "download\BackupScheduler-$
 
 Write-Host "Сайт подготовлен: $Website" -ForegroundColor Green
 Write-Host ('обновлено: ' + ($written -join ', '))
+if ($translated) { Write-Host ('перевод страницы: ключей в каталоге ru — ' + $translated) }
 if ($warnings.Count) {
     Write-Host 'Замечания перед выкладкой:' -ForegroundColor Yellow
     $warnings | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
